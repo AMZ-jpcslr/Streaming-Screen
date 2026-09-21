@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <title>Streaming Screen — OBS</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: transparent;
+        overflow: hidden;
+        font-family: Arial, "Yu Gothic", sans-serif;
+      }
+      #stage {
+        position: relative;
+      }
+      .title {
+        font-weight: 700;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="stage"></div>
+    <script src="/studio-assets/schema.js"></script>
+    <script src="/studio-assets/render.js"></script>
+    <script>
+      let scene = { modules: [] },
+        previous = "";
+      async function refresh() {
+        try {
+          const r = await fetch("/api/scene", { cache: "no-store" });
+          if (!r.ok) throw new Error(r.status);
+          const next = await r.json();
+          SceneSchema.validate(next);
+          const value = JSON.stringify(next);
+          if (value !== previous) {
+            scene = next;
+            SceneRenderer.render(document.getElementById("stage"), scene);
+            previous = value;
+          }
+        } catch (e) {
+          console.warn("レイアウト再取得待ち", e);
+        } finally {
+          setTimeout(refresh, 1500);
+        }
+      }
+      refresh();
+      setInterval(
+        () => SceneRenderer.tick(document.getElementById("stage"), scene),
+        1000,
+      );
+    </script>
+  </body>
+</html>

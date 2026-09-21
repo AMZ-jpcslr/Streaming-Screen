@@ -1,0 +1,527 @@
+"use strict";
+const $ = (id) => document.getElementById(id);
+let scene,
+  selected,
+  dirty = false,
+  ready = false,
+  scale = 1,
+  history = [],
+  future = [];
+const labels = {
+  title: "T  表題",
+  text: "≡  テキスト",
+  clock: "◷  時計",
+  image: "▧  画像",
+  panel: "▣  パネル",
+  vtuber: "◇  VTube Studio",
+};
+function status(message, error = false) {
+  $("status").textContent = message;
+  $("status").classList.toggle("error", error);
+}
+async function request(url, options) {
+  const r = await fetch(url, options);
+  if (!r.ok) {
+    let message = `通信に失敗しました (${r.status})`;
+    try {
+      message = (await r.json()).error || message;
+    } catch {}
+    throw new Error(message);
+  }
+  return r.json();
+}
+function current() {
+  return scene?.modules.find((m) => m.id === selected);
+}
+function snapshot() {
+  return JSON.stringify(scene);
+}
+function checkpoint() {
+  history.push(snapshot());
+  if (history.length > 80) history.shift();
+  future = [];
+}
+function changed() {
+  dirty = true;
+  $("save").textContent = "保存して配信に反映 ●";
+}
+function fit() {
+  if (!scene) return;
+  scale = $("viewport").clientWidth / scene.width;
+  $("stage").style.transform = `scale(${scale})`;
+  $("viewport").style.height = `${scene.height * scale}px`;
+}
+function render() {
+  SceneRenderer.render($("stage"), scene, true);
+  fit();
+  $("stage")
+    .querySelector(`[data-id="${selected}"]`)
+    ?.classList.add("selected");
+  $("layers").replaceChildren();
+  for (const m of [...scene.modules].reverse()) {
+    const b = document.createElement("button");
+    b.textContent = `${m.visible ? "" : "非表示 · "}${m.locked ? "🔒 " : ""}${m.name}`;
+    b.classList.toggle("active", m.id === selected);
+    b.onclick = () => {
+      selected = m.id;
+      render();
+      properties();
+    };
+    $("layers").append(b);
+  }
+  $("canvas-width").value = scene.width;
+  $("canvas-height").value = scene.height;
+  $("undo").disabled = !history.length;
+  $("redo").disabled = !future.length;
+  for (const id of ["duplicate", "remove", "front", "back"])
+    $(id).disabled = !current();
+}
+function properties() {
+  const m = current();
+  $("properties").hidden = !m;
+  $("empty").hidden = !!m;
+  $("obs-panel").hidden = m?.type !== "vtuber";
+  $("properties").replaceChildren();
+  if (!m) return;
+  function field(key, label, type = "text", options = {}) {
+    const wrapper = document.createElement("label");
+    wrapper.textContent = label;
+    if (options.wide) wrapper.className = "wide";
+    const el = document.createElement(
+      type === "textarea" ? "textarea" : type === "select" ? "select" : "input",
+    );
+    el.id = `prop-${key}`;
+    if (type === "select")
+      for (const [value, text] of options.choices) {
+        const opt = document.createElement("option");
+        opt.value = value;
+        opt.textContent = text;
+        el.append(opt);
+      }
+    else if (type !== "textarea") el.type = type;
+    if (type === "checkbox") el.checked = m[key];
+    else el.value = m[key];
+    if (options.min !== undefined) el.min = options.min;
+    if (options.max !== undefined) el.max = options.max;
+    if (options.step) el.step = options.step;
+    el.onchange = () => {
+      const next = structuredClone(scene);
+      const item = next.modules.find((x) => x.id === m.id);
+      item[key] =
+        type === "checkbox"
+          ? el.checked
+          : type === "number"
+            ? Number(el.value)
+            : el.value;
+      try {
+        if (type === "number" && el.value === "")
+          throw new Error("数値を入力してください");
+        SceneSchema.validate(next);
+        checkpoint();
+        scene = next;
+        changed();
+        render();
+        status("未保存の変更があります");
+      } catch (e) {
+        status(e.message, true);
+        properties();
+      }
+    };
+    wrapper.append(el);
+    $("properties").append(wrapper);
+  }
+  field("name", "レイヤー名", "text", { wide: true });
+  field("x", "X 座標", "number", { min: -7680, max: 7680 });
+  field("y", "Y 座標", "number", { min: -4320, max: 4320 });
+  field("width", "幅", "number", { min: 10, max: 7680 });
+  field("height", "高さ", "number", { min: 10, max: 4320 });
+  field("visible", "表示", "checkbox");
+  field("locked", "ドラッグをロック", "checkbox");
+  field("opacity", "不透明度", "number", { min: 0, max: 1, step: 0.05 });
+  if (["title", "text"].includes(m.type))
+    field("text", "表示テキスト", "textarea", { wide: true });
+  if (["title", "text", "clock"].includes(m.type)) {
+    field("fontSize", "文字サイズ", "number", { min: 8, max: 500 });
+    field("color", "文字色");
+  }
+  if (m.type !== "vtuber")
+    field("background", "背景色（transparentで透明）", "text", { wide: true });
+  if (m.type === "clock") {
+    field("timezone", "タイムゾーン", "text", { wide: true });
+    field("seconds", "秒を表示", "checkbox");
+    field("date", "日付を表示", "checkbox");
+  }
+  if (m.type === "image") {
+    field("src", "画像URL", "text", { wide: true });
+    field("fit", "画像の収め方", "select", {
+      wide: true,
+      choices: [
+        ["contain", "全体を表示"],
+        ["cover", "枠を埋める（切り抜き）"],
+      ],
+    });
+    const label = document.createElement("label");
+    label.className = "wide";
+    label.textContent = "画像をアップロード（10MBまで）";
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = "image/png,image/jpeg,image/gif,image/webp";
+    label.append(input);
+    $("properties").append(label);
+    input.onchange = async () => {
+      const file = input.files[0];
+      if (!file) return;
+      input.disabled = true;
+      try {
+        if (file.size > 10 * 1024 * 1024)
+          throw new Error("画像は10MB以下にしてください");
+        const form = new FormData();
+        form.append("image", file);
+        const { url } = await request("/api/images", {
+          method: "POST",
+          body: form,
+        });
+        const target = scene.modules.find((x) => x.id === m.id);
+        if (target) {
+          checkpoint();
+          target.src = url;
+          changed();
+          render();
+          properties();
+          status("画像を追加しました。保存して配信に反映してください");
+        }
+      } catch (e) {
+        status(e.message, true);
+      } finally {
+        input.disabled = false;
+      }
+    };
+  }
+}
+for (const [type, label] of Object.entries(labels)) {
+  const b = document.createElement("button");
+  b.textContent = label;
+  b.disabled = true;
+  b.onclick = () => {
+    if (scene.modules.length >= 100)
+      return status("モジュールは100個までです", true);
+    checkpoint();
+    const m = SceneSchema.create(type);
+    scene.modules.push(m);
+    selected = m.id;
+    changed();
+    render();
+    properties();
+  };
+  $("add").append(b);
+}
+$("properties").onsubmit = (e) => e.preventDefault();
+$("save").onclick = async () => {
+  if (!ready) return;
+  const value = snapshot();
+  $("save").disabled = true;
+  try {
+    SceneSchema.validate(scene);
+    await request("/api/scene", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: value,
+    });
+    if (snapshot() === value) {
+      dirty = false;
+      $("save").textContent = "保存して配信に反映";
+    }
+    status("保存しました。OBSには約2秒以内に反映されます");
+  } catch (e) {
+    status(e.message, true);
+  } finally {
+    $("save").disabled = false;
+  }
+};
+for (const [id, key] of [
+  ["canvas-width", "width"],
+  ["canvas-height", "height"],
+])
+  $(id).onchange = () => {
+    if (!ready) return;
+    const next = structuredClone(scene);
+    next[key] = Number($(id).value);
+    try {
+      SceneSchema.validate(next);
+      checkpoint();
+      scene = next;
+      changed();
+      render();
+    } catch (e) {
+      status(e.message, true);
+      render();
+    }
+  };
+function mutate(fn) {
+  if (!current()) return;
+  checkpoint();
+  fn(current());
+  changed();
+  render();
+  properties();
+}
+$("duplicate").onclick = () => {
+  if (scene.modules.length >= 100)
+    return status("モジュールは100個までです", true);
+  mutate((m) => {
+    const copy = {
+      ...m,
+      id: crypto.randomUUID(),
+      name: m.name + " コピー",
+      x: Math.min(7680, m.x + 20),
+      y: Math.min(4320, m.y + 20),
+    };
+    scene.modules.push(copy);
+    selected = copy.id;
+  });
+};
+$("remove").onclick = () =>
+  mutate((m) => {
+    scene.modules = scene.modules.filter((x) => x.id !== m.id);
+    selected = null;
+  });
+$("front").onclick = () =>
+  mutate((m) => {
+    scene.modules = scene.modules.filter((x) => x.id !== m.id);
+    scene.modules.push(m);
+  });
+$("back").onclick = () =>
+  mutate((m) => {
+    scene.modules = scene.modules.filter((x) => x.id !== m.id);
+    scene.modules.unshift(m);
+  });
+function travel(from, to) {
+  if (!from.length) return;
+  to.push(snapshot());
+  scene = JSON.parse(from.pop());
+  changed();
+  render();
+  properties();
+}
+$("undo").onclick = () => travel(history, future);
+$("redo").onclick = () => travel(future, history);
+let drag;
+$("stage").onpointerdown = (e) => {
+  const el = e.target.closest(".module");
+  if (!el) return;
+  selected = el.dataset.id;
+  properties();
+  $("stage")
+    .querySelectorAll(".selected")
+    .forEach((x) => x.classList.remove("selected"));
+  el.classList.add("selected");
+  const m = current();
+  if (m.locked) {
+    render();
+    return;
+  }
+  drag = {
+    el,
+    id: m.id,
+    startX: e.clientX,
+    startY: e.clientY,
+    x: m.x,
+    y: m.y,
+    width: m.width,
+    height: m.height,
+    resize: e.target.classList.contains("resize-handle"),
+    before: snapshot(),
+    moved: false,
+  };
+  el.setPointerCapture(e.pointerId);
+  e.preventDefault();
+};
+$("stage").onpointermove = (e) => {
+  if (!drag) return;
+  const m = scene.modules.find((x) => x.id === drag.id);
+  const dx = (e.clientX - drag.startX) / scale,
+    dy = (e.clientY - drag.startY) / scale;
+  if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 2) return;
+  drag.moved = true;
+  if (drag.resize) {
+    m.width = Math.round(Math.max(10, Math.min(7680, drag.width + dx)));
+    m.height = Math.round(Math.max(10, Math.min(4320, drag.height + dy)));
+    drag.el.style.width = m.width + "px";
+    drag.el.style.height = m.height + "px";
+  } else {
+    m.x = Math.round(Math.max(-7680, Math.min(7680, drag.x + dx)));
+    m.y = Math.round(Math.max(-4320, Math.min(4320, drag.y + dy)));
+    drag.el.style.left = m.x + "px";
+    drag.el.style.top = m.y + "px";
+  }
+};
+function endDrag() {
+  if (!drag) return;
+  if (drag.moved) {
+    history.push(drag.before);
+    if (history.length > 80) history.shift();
+    future = [];
+    changed();
+  }
+  drag = null;
+  render();
+  properties();
+}
+$("stage").onpointerup = endDrag;
+$("stage").onpointercancel = endDrag;
+document.addEventListener("keydown", (e) => {
+  if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || !ready) return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+    e.preventDefault();
+    e.shiftKey ? travel(future, history) : travel(history, future);
+  } else if (e.key === "Delete") $("remove").click();
+  else if (
+    ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key) &&
+    current() &&
+    !current().locked
+  ) {
+    e.preventDefault();
+    mutate((m) => {
+      const n = e.shiftKey ? 10 : 1;
+      m.x = Math.max(
+        -7680,
+        Math.min(7680, m.x + ({ ArrowLeft: -n, ArrowRight: n }[e.key] || 0)),
+      );
+      m.y = Math.max(
+        -4320,
+        Math.min(4320, m.y + ({ ArrowUp: -n, ArrowDown: n }[e.key] || 0)),
+      );
+    });
+  }
+});
+$("overlay-url").value = location.origin + "/overlay";
+$("copy").onclick = async () => {
+  try {
+    await navigator.clipboard.writeText($("overlay-url").value);
+    status("OBS用URLをコピーしました");
+  } catch {
+    $("overlay-url").select();
+    status("URLを選択しました。Ctrl+Cでコピーできます");
+  }
+};
+$("export").onclick = () => {
+  if (!ready) return;
+  const url = URL.createObjectURL(
+    new Blob([JSON.stringify(scene, null, 2)], { type: "application/json" }),
+  );
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "streaming-screen.json";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+$("import").onchange = async () => {
+  try {
+    if (!ready) return;
+    const f = $("import").files[0];
+    if (!f) return;
+    if (f.size > 512 * 1024) throw new Error("JSONは512KB以下にしてください");
+    const next = SceneSchema.validate(JSON.parse(await f.text()));
+    checkpoint();
+    scene = next;
+    selected = null;
+    changed();
+    render();
+    properties();
+    status("レイアウトを読み込みました。確認後に保存してください");
+  } catch (e) {
+    status(e.message, true);
+  } finally {
+    $("import").value = "";
+  }
+};
+window.addEventListener("beforeunload", (e) => {
+  if (dirty) {
+    e.preventDefault();
+    e.returnValue = "";
+  }
+});
+new ResizeObserver(fit).observe($("viewport"));
+setInterval(() => {
+  if (scene) SceneRenderer.tick($("stage"), scene);
+}, 1000);
+let obs, obsScene;
+$("obs-connect").onclick = async () => {
+  $("obs-connect").disabled = true;
+  try {
+    obs?.close();
+    obs = new OBSConnection();
+    await obs.connect($("obs-url").value, $("obs-password").value);
+    const result = await obs.call("GetCurrentProgramScene");
+    obsScene = result.currentProgramSceneName;
+    const list = await obs.call("GetSceneItemList", { sceneName: obsScene });
+    $("obs-source").replaceChildren();
+    for (const source of list.sceneItems) {
+      const option = document.createElement("option");
+      option.value = source.sceneItemId;
+      option.textContent = source.sourceName;
+      $("obs-source").append(option);
+    }
+    status(
+      `OBS接続済み: ${obsScene}。VTube Studioのキャプチャソースを選択してください`,
+    );
+  } catch (e) {
+    status(e.message, true);
+  } finally {
+    $("obs-connect").disabled = false;
+  }
+};
+$("obs-apply").onclick = async () => {
+  const m = current();
+  if (m?.type !== "vtuber") return;
+  try {
+    if (!obs || !$("obs-source").value)
+      throw new Error("OBSへ接続してソースを選択してください");
+    const video = await obs.call("GetVideoSettings");
+    if (video.baseWidth !== scene.width || video.baseHeight !== scene.height)
+      throw new Error(
+        `OBS基本キャンバス ${video.baseWidth}×${video.baseHeight} とエディターのサイズを合わせてください`,
+      );
+    await obs.call("SetSceneItemTransform", {
+      sceneName: obsScene,
+      sceneItemId: Number($("obs-source").value),
+      sceneItemTransform: {
+        positionX: m.x,
+        positionY: m.y,
+        rotation: 0,
+        alignment: 5,
+        boundsType: "OBS_BOUNDS_SCALE_INNER",
+        boundsAlignment: 0,
+        boundsWidth: m.width,
+        boundsHeight: m.height,
+        cropLeft: 0,
+        cropRight: 0,
+        cropTop: 0,
+        cropBottom: 0,
+      },
+    });
+    status(
+      "OBSソースの位置とサイズを反映しました（表示・不透明度・重なり順はOBSで設定）",
+    );
+  } catch (e) {
+    status(e.message, true);
+  }
+};
+$("save").disabled = true;
+request("/api/scene")
+  .then((value) => {
+    scene = SceneSchema.validate(value);
+    ready = true;
+    $("save").disabled = false;
+    $("add")
+      .querySelectorAll("button")
+      .forEach((b) => (b.disabled = false));
+    render();
+    status("準備できました。モジュールを追加して配信画面を作りましょう");
+  })
+  .catch((e) =>
+    status(
+      "読み込みに失敗しました。再読み込みしてください: " + e.message,
+      true,
+    ),
+  );

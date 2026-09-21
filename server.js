@@ -174,7 +174,7 @@ const oauthConfigured = Boolean(YT_CLIENT_ID && YT_CLIENT_SECRET && YT_REDIRECT_
 
 // Startup summary (do not log secrets)
 // eslint-disable-next-line no-console
-console.log('[boot] oauthConfigured=%s ytEnabled=%s port=%s host=%s redirectUrl=%s', oauthConfigured, ytEnabled, port, process.env.HOST || '0.0.0.0', Boolean(YT_REDIRECT_URL));
+console.log('[boot] oauthConfigured=%s ytEnabled=%s port=%s host=%s redirectUrl=%s', oauthConfigured, ytEnabled, port, process.env.HOST || '127.0.0.1', Boolean(YT_REDIRECT_URL));
 
 app.use(cookieSession({
   name: 'ss_session',
@@ -956,7 +956,9 @@ app.get('/control.html', requireControl, (_req, res) => {
   res.sendFile(path.join(rootDir, 'control.html'));
 });
 
-const host = process.env.HOST || '0.0.0.0';
+require('./studio/routes')(app, requireControl);
+
+const host = process.env.HOST || '127.0.0.1';
 
 app.listen(port, host, () => {
   // eslint-disable-next-line no-console

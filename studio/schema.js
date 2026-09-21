@@ -1,0 +1,101 @@
+(function (root) {
+  "use strict";
+  const types = ["title", "text", "clock", "image", "panel", "vtuber"];
+  const number = (v, min, max) =>
+    typeof v === "number" && Number.isFinite(v) && v >= min && v <= max;
+  function validate(scene) {
+    if (
+      !scene ||
+      scene.version !== 1 ||
+      !number(scene.width, 320, 7680) ||
+      !number(scene.height, 240, 4320) ||
+      !Array.isArray(scene.modules) ||
+      scene.modules.length > 100
+    )
+      throw new Error("レイアウト形式または画面サイズが不正です");
+    const ids = new Set();
+    for (const m of scene.modules) {
+      if (
+        !m ||
+        !types.includes(m.type) ||
+        typeof m.id !== "string" ||
+        !/^[\w-]{1,80}$/.test(m.id) ||
+        ids.has(m.id)
+      )
+        throw new Error("モジュールの種類またはIDが不正です");
+      ids.add(m.id);
+      for (const [key, min, max] of [
+        ["x", -7680, 7680],
+        ["y", -4320, 4320],
+        ["width", 10, 7680],
+        ["height", 10, 4320],
+        ["fontSize", 8, 500],
+        ["opacity", 0, 1],
+      ])
+        if (!number(m[key], min, max))
+          throw new Error(`${key}の数値が不正です`);
+      for (const key of ["name", "text", "src", "timezone"])
+        if (typeof m[key] !== "string" || m[key].length > 4000)
+          throw new Error(`${key}が不正です`);
+      for (const key of ["color", "background"])
+        if (!/^(#[0-9a-f]{6}|transparent)$/i.test(m[key]))
+          throw new Error("色が不正です");
+      if (
+        !["contain", "cover"].includes(m.fit) ||
+        typeof m.visible !== "boolean" ||
+        typeof m.locked !== "boolean" ||
+        typeof m.seconds !== "boolean" ||
+        typeof m.date !== "boolean"
+      )
+        throw new Error("表示設定が不正です");
+      if (
+        m.src &&
+        !/^https?:\/\/[^\s]+$/i.test(m.src) &&
+        !/^\/uploads\/(?:images\/)?[\w.-]+(?:\?v=\d+)?$/.test(m.src)
+      )
+        throw new Error(
+          "画像URLはhttp(s)またはアップロード画像を指定してください",
+        );
+      try {
+        new Intl.DateTimeFormat("ja-JP", { timeZone: m.timezone });
+      } catch {
+        throw new Error("タイムゾーンが不正です");
+      }
+    }
+    return scene;
+  }
+  function create(type) {
+    return {
+      id: globalThis.crypto.randomUUID(),
+      type,
+      name: {
+        title: "表題",
+        text: "テキスト",
+        clock: "時計",
+        image: "画像",
+        panel: "背景パネル",
+        vtuber: "VTube Studio",
+      }[type],
+      x: 80,
+      y: 80,
+      width: type === "vtuber" ? 500 : 600,
+      height: type === "vtuber" ? 800 : 120,
+      fontSize: 48,
+      opacity: 1,
+      color: "#ffffff",
+      background: type === "panel" ? "#18273d" : "transparent",
+      text:
+        type === "title" ? "今日の配信タイトル" : "ご視聴ありがとうございます",
+      src: "",
+      timezone: "Asia/Tokyo",
+      fit: "contain",
+      visible: true,
+      locked: false,
+      seconds: true,
+      date: false,
+    };
+  }
+  const api = { validate, create, types };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  else root.SceneSchema = api;
+})(globalThis);
