@@ -33,6 +33,18 @@
         </div>
       </aside>
       <section class="workspace">
+        <div class="scenebar">
+          <div id="scene-tabs" class="scene-tabs" role="tablist" aria-label="シーン"></div>
+          <button id="scene-add" title="待機・本編・エンディングなど、シーンを追加">＋ シーン</button>
+        </div>
+        <div class="scene-actions">
+          <span class="muted">このシーン：</span
+          ><button id="scene-rename">名前を変更</button
+          ><button id="scene-duplicate">複製</button
+          ><button id="scene-left" aria-label="左へ移動">←</button
+          ><button id="scene-right" aria-label="右へ移動">→</button
+          ><button id="scene-delete">削除</button>
+        </div>
         <div class="toolbar">
           <b>キャンバス</b
           ><label
@@ -59,7 +71,7 @@
         </p>
         <div class="bottom">
           <section>
-            <h2>OBS ブラウザソース</h2>
+            <h2>OBS ブラウザソース <small id="overlay-scene"></small></h2>
             <input id="overlay-url" type="password" readonly aria-label="OBS URL" /><button
               id="copy"
             >
@@ -68,6 +80,7 @@
             ><button id="reveal">表示</button
             ><button id="rotate">URLを作り直す</button>
             <p class="muted">
+              シーンごとに別のURLです。OBSのシーン（待機・本編・エンディングなど）ごとにブラウザソースを追加し、それぞれのURLを貼ってください。
               このURLを知っている人は誰でもあなたの配信画面を表示できます。配信に映ったり漏れたりしたら「作り直す」を押してください（古いURLはすぐ使えなくなります）。
             </p>
           </section>
@@ -139,8 +152,16 @@
       </aside>
     </main>
     <dialog id="templates">
-      <h2>テンプレートから始める</h2>
-      <p class="muted">選んだあとも自由に編集できます。現在のレイアウトは置き換わります（保存するまで配信には反映されません）。</p>
+      <h2 id="templates-title">テンプレートから始める</h2>
+      <div class="template-mode" role="radiogroup" aria-label="使い方">
+        <label class="inline"><input type="radio" name="template-mode" value="new" checked /> 新しいシーンとして追加</label>
+        <label class="inline"><input type="radio" name="template-mode" value="replace" /> 今のシーンを置き換える</label>
+      </div>
+      <p id="template-help" class="muted"></p>
+      <div class="template-set">
+        <button id="template-set">配信セットをまとめて作る</button>
+        <span class="muted">「待機」「本編（雑談）」「エンディング」の3シーンを一度に追加します。</span>
+      </div>
       <div id="template-list" class="template-grid"></div>
       <form method="dialog"><button>閉じる</button></form>
     </dialog>

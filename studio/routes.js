@@ -29,31 +29,93 @@ module.exports = function mountStudio(app, { db, hub, requireUser, dataDir, feat
   });
 
   const overlayPath = (key) => `/overlay/${key}`;
-
-  app.get("/api/scene", requireUser, (req, res) => {
-    const row = db.sceneFor(req.user.id);
-    res.set("Cache-Control", "no-store").json({ scene: validate(row.scene), overlayPath: overlayPath(row.overlay_key), isNew: row.scene.modules.length === 0 });
+  const MAX_SCENES = 20;
+  const summary = (row) => ({
+    id: row.id,
+    name: row.name,
+    overlayPath: overlayPath(row.overlay_key),
+    modules: row.scene.modules.length,
+    updatedAt: row.updated_at,
   });
-
-  app.put("/api/scene", requireUser, express.json({ limit: "512kb" }), (req, res) => {
+  const cleanName = (v) => (typeof v === "string" ? v.trim().slice(0, 40) : "");
+  function ownScene(req, res, next) {
+    const row = /^\d{1,12}$/.test(req.params.id) ? db.scene(req.user.id, req.params.id) : null;
+    if (!row) return res.status(404).json({ error: "シーンが見つかりません" });
+    req.sceneRow = row;
+    next();
+  }
+  function saveRow(req, res, row) {
     try {
       validate(req.body);
     } catch (e) {
       return res.status(400).json({ error: e.message });
     }
-    db.sceneFor(req.user.id);
-    db.saveScene(req.user.id, req.body);
-    hub.publish(req.user.id, "scene", req.body);
-    res.json({ ok: true, overlays: hub.count(req.user.id) });
-  });
-
-  // Issue a new OBS URL; every overlay using the old one stops at once.
-  app.post("/api/overlay-key/rotate", requireUser, (req, res) => {
-    db.sceneFor(req.user.id);
-    const key = db.rotateOverlayKey(req.user.id);
-    hub.disconnect(req.user.id);
+    db.saveScene(req.user.id, row.id, req.body);
+    hub.publish(req.user.id, "scene", req.body, row.id);
+    res.json({ ok: true, overlays: hub.count(req.user.id, row.id) });
+  }
+  function rotate(req, res, row) {
+    const key = db.rotateOverlayKey(req.user.id, row.id);
+    hub.disconnect(req.user.id, row.id);
     res.json({ overlayPath: overlayPath(key) });
+  }
+
+  app.get("/api/scenes", requireUser, (req, res) => {
+    const rows = db.listScenes(req.user.id);
+    res.set("Cache-Control", "no-store").json({ scenes: rows.map(summary), max: MAX_SCENES });
   });
+  app.post("/api/scenes", requireUser, express.json({ limit: "512kb" }), (req, res) => {
+    db.listScenes(req.user.id);
+    if (db.countScenes(req.user.id) >= MAX_SCENES) return res.status(400).json({ error: `シーンは${MAX_SCENES}個までです` });
+    const name = cleanName(req.body?.name);
+    if (!name) return res.status(400).json({ error: "シーン名を入力してください" });
+    let scene = { version: 1, width: 1920, height: 1080, modules: [] };
+    if (req.body?.scene !== undefined) {
+      try {
+        scene = validate(req.body.scene);
+      } catch (e) {
+        return res.status(400).json({ error: e.message });
+      }
+    }
+    res.json(summary(db.createScene(req.user.id, name, scene)));
+  });
+  app.put("/api/scenes/order", requireUser, express.json(), (req, res) => {
+    const ids = req.body?.ids;
+    const own = db.listScenes(req.user.id).map((r) => r.id);
+    if (!Array.isArray(ids) || ids.length !== own.length || ids.some((id) => !own.includes(id)) || new Set(ids).size !== ids.length)
+      return res.status(400).json({ error: "並び順が不正です" });
+    db.reorderScenes(req.user.id, ids);
+    res.json({ ok: true });
+  });
+  app.get("/api/scenes/:id", requireUser, ownScene, (req, res) => {
+    const row = req.sceneRow;
+    res.set("Cache-Control", "no-store").json({ ...summary(row), scene: validate(row.scene), isNew: row.scene.modules.length === 0 });
+  });
+  app.put("/api/scenes/:id", requireUser, ownScene, express.json({ limit: "512kb" }), (req, res) => saveRow(req, res, req.sceneRow));
+  app.patch("/api/scenes/:id", requireUser, ownScene, express.json(), (req, res) => {
+    const name = cleanName(req.body?.name);
+    if (!name) return res.status(400).json({ error: "シーン名を入力してください" });
+    db.renameScene(req.user.id, req.sceneRow.id, name);
+    res.json({ ok: true, name });
+  });
+  app.delete("/api/scenes/:id", requireUser, ownScene, (req, res) => {
+    if (db.countScenes(req.user.id) <= 1) return res.status(400).json({ error: "最後のシーンは削除できません" });
+    hub.disconnect(req.user.id, req.sceneRow.id);
+    db.deleteScene(req.user.id, req.sceneRow.id);
+    res.json({ ok: true });
+  });
+  // Issue a new OBS URL; every overlay using the old one stops at once.
+  app.post("/api/scenes/:id/rotate", requireUser, ownScene, (req, res) => rotate(req, res, req.sceneRow));
+
+  // Single-scene API used by editors opened before the multi-scene release:
+  // it always means the user's first scene.
+  const firstScene = (req) => db.listScenes(req.user.id)[0];
+  app.get("/api/scene", requireUser, (req, res) => {
+    const row = firstScene(req);
+    res.set("Cache-Control", "no-store").json({ scene: validate(row.scene), overlayPath: overlayPath(row.overlay_key), isNew: row.scene.modules.length === 0 });
+  });
+  app.put("/api/scene", requireUser, express.json({ limit: "512kb" }), (req, res) => saveRow(req, res, firstScene(req)));
+  app.post("/api/overlay-key/rotate", requireUser, (req, res) => rotate(req, res, firstScene(req)));
 
   function byKey(req, res, next) {
     const row = KEY_RE.test(req.params.key) ? db.sceneByKey(req.params.key) : null;
@@ -65,7 +127,7 @@ module.exports = function mountStudio(app, { db, hub, requireUser, dataDir, feat
     res.set("Cache-Control", "no-store").json(req.sceneRow.scene);
   });
   app.get("/api/overlay/:key/events", byKey, (req, res) => {
-    hub.attach(req.sceneRow.user_id, req, res, [["scene", req.sceneRow.scene]]);
+    hub.attach(req.sceneRow.user_id, req, res, [["scene", req.sceneRow.scene]], req.sceneRow.id);
   });
 
   // Lets streamers check how chat and alerts look in OBS without going live.
@@ -101,7 +163,7 @@ module.exports = function mountStudio(app, { db, hub, requireUser, dataDir, feat
     }
   });
 
-  app.use(["/api/scene", "/api/images"], (err, req, res, next) => {
+  app.use(["/api/scene", "/api/scenes", "/api/images"], (err, req, res, next) => {
     res.status(err.status || (err instanceof multer.MulterError ? 400 : 500)).json({
       error: err.code === "LIMIT_FILE_SIZE" ? "画像は10MB以下にしてください" : "データを処理できませんでした",
     });

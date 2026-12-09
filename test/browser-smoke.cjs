@@ -113,6 +113,7 @@ let browser, page;
   await page.mouse.down();
   await page.mouse.move(box.x + 90, box.y + 60, { steps: 5 });
   await page.mouse.up();
+  if (process.env.SHOT2) await page.screenshot({ path: process.env.SHOT2 });
   assert.ok(Number(await page.locator("#prop-x").inputValue()) > 80);
   await page.locator("#prop-width").fill("800");
   await page.locator("#prop-width").press("Tab");

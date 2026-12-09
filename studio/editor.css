@@ -599,3 +599,81 @@ dialog#templates::backdrop {
   outline: 3px dashed #a2f4dd;
   outline-offset: 4px;
 }
+.scenebar {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  border-bottom: 1px solid #27303d;
+  margin-bottom: 10px;
+}
+.scene-tabs {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  min-width: 0;
+}
+.scene-tabs button {
+  border-radius: 8px 8px 0 0;
+  border-bottom: 0;
+  white-space: nowrap;
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: #121923;
+  color: #8f9cac;
+}
+.scene-tabs button[aria-selected="true"] {
+  background: #1b2431;
+  color: #a2f4dd;
+  border-color: #a2f4dd;
+  font-weight: 700;
+}
+#scene-add {
+  margin-bottom: 4px;
+  white-space: nowrap;
+}
+.scene-actions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.scene-actions button {
+  font-size: 11px;
+  padding: 6px 9px;
+}
+.template-mode {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.template-set {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border: 1px dashed #344153;
+  border-radius: 8px;
+}
+.style-presets {
+  grid-column: 1/-1;
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.style-presets button {
+  font-size: 11px;
+  padding: 6px 8px;
+}
+/* Keep the canvas in view while editing a long list of settings. */
+@media (min-width: 1101px) {
+  .properties {
+    position: sticky;
+    top: 0;
+    align-self: start;
+    max-height: 100vh;
+    overflow-y: auto;
+  }
+}

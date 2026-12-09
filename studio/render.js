@@ -10,7 +10,67 @@ globalThis.SceneRenderer = {
       hour12: false,
     }).format(new Date());
   },
+  // "1日 02:03:04" / "1:02:03" / "02:03"; the end message once the time has come.
+  countdown(m, now = Date.now()) {
+    if (!m.target) return "--:--";
+    const left = Math.ceil((m.target - now) / 1000);
+    if (left <= 0) return m.text;
+    const pad = (n) => String(n).padStart(2, "0");
+    const d = Math.floor(left / 86400);
+    const h = Math.floor((left % 86400) / 3600);
+    const mm = pad(Math.floor((left % 3600) / 60));
+    const ss = pad(left % 60);
+    if (d) return `${d}日 ${pad(h)}:${mm}:${ss}`;
+    return h ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+  },
+  liveText(m) {
+    return m.type === "clock" ? this.clock(m) : m.type === "countdown" ? this.countdown(m) : m.text;
+  },
+  textShadow(m) {
+    if (!m.shadowColor || m.shadowColor === "transparent" || !(m.shadowBlur || m.shadowX || m.shadowY)) return "";
+    return `${m.shadowX || 0}px ${m.shadowY || 0}px ${m.shadowBlur || 0}px ${m.shadowColor}`;
+  },
+  // Text with an outline: an outlined copy sits behind the fill copy, so the
+  // stroke grows outward and never eats into thin Japanese glyphs.
+  styledText(m, value) {
+    const box = document.createElement("span");
+    box.className = "txt";
+    Object.assign(box.style, { display: "grid", width: "100%" });
+    const shadow = this.textShadow(m);
+    const stroke = m.strokeWidth > 0 && m.strokeColor && m.strokeColor !== "transparent";
+    const layer = (back) => {
+      const t = document.createElement("span");
+      t.className = "t";
+      t.textContent = value;
+      t.style.gridArea = "1 / 1";
+      if (back) {
+        t.setAttribute("aria-hidden", "true");
+        t.style.color = m.strokeColor;
+        t.style.webkitTextStroke = `${m.strokeWidth * 2}px ${m.strokeColor}`;
+      }
+      if (shadow && back === stroke) t.style.textShadow = shadow;
+      return t;
+    };
+    if (stroke) box.append(layer(true));
+    box.append(layer(false));
+    return box;
+  },
+  loadedFonts: new Set(),
+  // Adds the Google Fonts stylesheet for every font the scene uses (once each).
+  loadFonts(scene) {
+    const fonts = globalThis.SceneSchema?.fonts || {};
+    for (const m of scene.modules) {
+      const f = fonts[m.fontFamily];
+      if (!f?.google || this.loadedFonts.has(m.fontFamily)) continue;
+      this.loadedFonts.add(m.fontFamily);
+      const link = document.createElement("link");
+      link.rel = "stylesheet";
+      link.href = `https://fonts.googleapis.com/css2?family=${f.google}&display=swap`;
+      document.head.append(link);
+    }
+  },
   render(stage, scene, editor = false) {
+    this.loadFonts(scene);
     stage.replaceChildren();
     stage.style.width = `${scene.width}px`;
     stage.style.height = `${scene.height}px`;
@@ -36,6 +96,10 @@ globalThis.SceneRenderer = {
         overflowWrap: "anywhere",
         boxSizing: "border-box",
       });
+      const font = globalThis.SceneSchema?.fonts?.[m.fontFamily];
+      if (font) el.style.fontFamily = font.css;
+      if (m.fontWeight) el.style.fontWeight = m.fontWeight;
+      if (m.align) el.style.textAlign = m.align;
       if (m.type === "image" && m.src) {
         const img = document.createElement("img");
         img.src = m.src;
@@ -50,11 +114,8 @@ globalThis.SceneRenderer = {
           if (editor) el.textContent = "画像を読み込めません";
         };
         el.append(img);
-      } else if (m.type === "clock") {
-        const value = document.createElement("span");
-        value.className = "clock-value";
-        value.textContent = this.clock(m);
-        el.append(value);
+      } else if (["title", "text", "clock", "countdown"].includes(m.type)) {
+        el.append(this.styledText(m, this.liveText(m)));
       } else if (m.type === "embed") {
         if (m.src && m.embedMode !== "guide") {
           const frame = document.createElement("iframe");
@@ -94,9 +155,7 @@ globalThis.SceneRenderer = {
         else el.style.visibility = "hidden";
       } else if (m.type === "vtuber")
         el.textContent = "VTube Studio\nOBS キャプチャ配置枠";
-      else if (m.type !== "panel")
-        el.textContent =
-          m.type === "image" ? (editor ? "画像を選択" : "") : m.text;
+      else if (m.type === "image" && editor) el.textContent = "画像を選択";
       if (m.inset) el.style.padding = `${m.inset}px`;
       if (m.frameSrc) {
         // The streamer's own decoration art (frame or backdrop) stretched over the module.
@@ -188,9 +247,9 @@ globalThis.SceneRenderer = {
   },
   tick(stage, scene) {
     for (const m of scene.modules)
-      if (m.type === "clock") {
-        const el = stage.querySelector(`[data-id="${m.id}"] .clock-value`);
-        if (el) el.textContent = this.clock(m);
+      if (m.type === "clock" || m.type === "countdown") {
+        const value = this.liveText(m);
+        for (const t of stage.querySelectorAll(`[data-id="${m.id}"] .t`)) if (t.textContent !== value) t.textContent = value;
       }
   },
 };

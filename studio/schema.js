@@ -1,6 +1,25 @@
 (function (root) {
   "use strict";
-  const types = ["title", "text", "clock", "image", "panel", "vtuber", "chat", "alerts", "embed"];
+  const types = ["title", "text", "clock", "countdown", "image", "panel", "vtuber", "chat", "alerts", "embed"];
+  // Fonts the streamer can pick. "google" is the Google Fonts family query;
+  // fonts are loaded only when a scene uses them.
+  const fonts = {
+    default: { label: "標準（ゴシック）", css: 'Arial, "Yu Gothic", "Noto Sans JP", sans-serif' },
+    notoSans: { label: "Noto Sans JP", css: '"Noto Sans JP", sans-serif', google: "Noto+Sans+JP:wght@400;700;900" },
+    mplusRounded: { label: "M PLUS Rounded 1c（丸ゴシック）", css: '"M PLUS Rounded 1c", sans-serif', google: "M+PLUS+Rounded+1c:wght@400;700;800" },
+    zenMaru: { label: "Zen Maru Gothic（やさしい丸）", css: '"Zen Maru Gothic", sans-serif', google: "Zen+Maru+Gothic:wght@400;700" },
+    kosugiMaru: { label: "Kosugi Maru（丸ゴシック）", css: '"Kosugi Maru", sans-serif', google: "Kosugi+Maru" },
+    mochiyPop: { label: "Mochiy Pop One（ポップ）", css: '"Mochiy Pop One", sans-serif', google: "Mochiy+Pop+One" },
+    delaGothic: { label: "Dela Gothic One（極太）", css: '"Dela Gothic One", sans-serif', google: "Dela+Gothic+One" },
+    rocknroll: { label: "RocknRoll One（元気）", css: '"RocknRoll One", sans-serif', google: "RocknRoll+One" },
+    reggae: { label: "Reggae One（力強い）", css: '"Reggae One", sans-serif', google: "Reggae+One" },
+    hachiMaru: { label: "Hachi Maru Pop（手書き風）", css: '"Hachi Maru Pop", cursive', google: "Hachi+Maru+Pop" },
+    yuseiMagic: { label: "Yusei Magic（マジック風）", css: '"Yusei Magic", sans-serif', google: "Yusei+Magic" },
+    kaiseiDecol: { label: "Kaisei Decol（上品な明朝）", css: '"Kaisei Decol", serif', google: "Kaisei+Decol:wght@400;700" },
+    notoSerif: { label: "Noto Serif JP（明朝）", css: '"Noto Serif JP", serif', google: "Noto+Serif+JP:wght@400;700;900" },
+    dotGothic: { label: "DotGothic16（ドット）", css: '"DotGothic16", sans-serif', google: "DotGothic16" },
+  };
+  const colorRe = /^(#[0-9a-f]{6}([0-9a-f]{2})?|transparent)$/i;
   const number = (v, min, max) =>
     typeof v === "number" && Number.isFinite(v) && v >= min && v <= max;
   function validate(scene) {
@@ -38,8 +57,27 @@
         if (typeof m[key] !== "string" || m[key].length > 4000)
           throw new Error(`${key}が不正です`);
       for (const key of ["color", "background"])
-        if (!/^(#[0-9a-f]{6}([0-9a-f]{2})?|transparent)$/i.test(m[key]))
+        if (!colorRe.test(m[key]))
           throw new Error("色が不正です");
+      // Text decoration (all optional so older layouts stay valid).
+      if (m.fontFamily !== undefined && !Object.hasOwn(fonts, m.fontFamily))
+        throw new Error("フォントが不正です");
+      if (m.fontWeight !== undefined && !["normal", "bold"].includes(m.fontWeight))
+        throw new Error("文字の太さが不正です");
+      if (m.align !== undefined && !["left", "center", "right"].includes(m.align))
+        throw new Error("文字揃えが不正です");
+      for (const key of ["strokeColor", "shadowColor"])
+        if (m[key] !== undefined && !colorRe.test(m[key])) throw new Error("色が不正です");
+      for (const [key, min, max] of [
+        ["strokeWidth", 0, 40],
+        ["shadowBlur", 0, 100],
+        ["shadowX", -100, 100],
+        ["shadowY", -100, 100],
+      ])
+        if (m[key] !== undefined && !number(m[key], min, max))
+          throw new Error(`${key}の数値が不正です`);
+      if (m.type === "countdown" && !number(m.target, 0, 1e14))
+        throw new Error("カウントダウンの日時が不正です");
       if (
         !["contain", "cover"].includes(m.fit) ||
         typeof m.visible !== "boolean" ||
@@ -88,6 +126,7 @@
         title: "表題",
         text: "テキスト",
         clock: "時計",
+        countdown: "カウントダウン",
         image: "画像",
         panel: "背景パネル",
         vtuber: "VTube Studio",
@@ -104,7 +143,11 @@
       color: "#ffffff",
       background: { panel: "#18273d", alerts: "#1d2b4a" }[type] || "transparent",
       text:
-        type === "title" ? "今日の配信タイトル" : "ご視聴ありがとうございます",
+        type === "title"
+          ? "今日の配信タイトル"
+          : type === "countdown"
+            ? "まもなく開始！"
+            : "ご視聴ありがとうございます",
       src: "",
       timezone: "Asia/Tokyo",
       fit: "contain",
@@ -114,9 +157,11 @@
       date: false,
       ...(type === "chat" ? { maxItems: 8 } : {}),
       ...(type === "embed" ? { embedMode: "iframe" } : {}),
+      // Starts 10 minutes from now, rounded to the minute.
+      ...(type === "countdown" ? { target: Math.ceil((Date.now() + 10 * 60000) / 60000) * 60000, align: "center" } : {}),
     };
   }
-  const api = { validate, create, types };
+  const api = { validate, create, types, fonts };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.SceneSchema = api;
 })(globalThis);
