@@ -145,7 +145,29 @@ function render() {
   for (const id of ["duplicate", "remove", "front", "back"])
     $(id).disabled = !current();
 }
+// Hover / drag previews: show a value on the canvas before it is chosen. The
+// committed scene is kept aside and restored when the preview ends.
+let previewBase = null;
+function previewValues(id, values) {
+  if (previewBase === null) previewBase = snapshot();
+  scene = JSON.parse(previewBase);
+  const item = scene.modules.find((x) => x.id === id);
+  if (!item) return;
+  Object.assign(item, values);
+  renderModuleSoon(id);
+}
+function endPreview() {
+  if (previewBase === null) return;
+  scene = JSON.parse(previewBase);
+  previewBase = null;
+  if (selected) renderModuleSoon(selected);
+}
+let closeOpenSelect = null;
+document.addEventListener("pointerdown", (e) => {
+  if (closeOpenSelect && !e.target.closest(".select-field")) closeOpenSelect();
+});
 function properties() {
+  closeOpenSelect?.();
   const m = current();
   $("properties").hidden = !m;
   $("empty").hidden = !!m;
@@ -153,6 +175,7 @@ function properties() {
   $("properties").replaceChildren();
   if (!m) return;
   function field(key, label, type = "text", options = {}) {
+    if (type === "select") return selectField(key, label, options);
     const wrapper = document.createElement("label");
     wrapper.textContent = label;
     if (options.wide) wrapper.className = "wide";
@@ -229,7 +252,122 @@ function properties() {
         properties();
       }
     };
+    if (type === "checkbox") wrapper.classList.add("check");
     wrapper.append(el);
+    // A slider beside the number: dragging previews on the canvas, releasing commits.
+    if (type === "number" && options.slider) {
+      const [min, max, step = 1] = options.slider;
+      wrapper.classList.add("wide", "slider-field");
+      const range = document.createElement("input");
+      range.type = "range";
+      range.min = min;
+      range.max = max;
+      range.step = step;
+      range.value = el.value;
+      range.setAttribute("aria-label", label);
+      range.oninput = () => {
+        el.value = range.value;
+        el.oninput?.();
+      };
+      range.onchange = () => {
+        el.value = range.value;
+        el.onchange();
+      };
+      el.addEventListener("input", () => {
+        if (el.value !== "") range.value = el.value;
+      });
+      const row = document.createElement("span");
+      row.className = "slider-row";
+      row.append(range, el);
+      wrapper.append(row);
+    }
+    $("properties").append(wrapper);
+  }
+  // Dropdown that shows each choice in place before it is picked: pointing at
+  // (or arrowing to) a choice previews it on the canvas; leaving restores it.
+  function selectField(key, label, options) {
+    const wrapper = document.createElement("div");
+    wrapper.className = `select-field${options.wide ? " wide" : ""}`;
+    const title = document.createElement("span");
+    title.className = "field-label";
+    title.textContent = label;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "select-button";
+    button.id = `prop-${key}`;
+    button.setAttribute("aria-haspopup", "listbox");
+    button.setAttribute("aria-expanded", "false");
+    const value = m[key] ?? options.default ?? options.choices[0][0];
+    const fontOf = (k) => (options.fonts ? SceneSchema.fonts[k]?.css : "");
+    const shown = options.choices.find(([v]) => v === value) || options.choices[0];
+    const text = document.createElement("span");
+    text.textContent = shown[1];
+    text.style.fontFamily = fontOf(shown[0]);
+    button.append(text);
+    const list = document.createElement("div");
+    list.className = "select-list";
+    list.setAttribute("role", "listbox");
+    list.setAttribute("aria-label", label);
+    list.hidden = true;
+    const id = m.id;
+    const preview = (v) => options.preview !== false && previewValues(id, { [key]: v });
+    const close = (restore = true) => {
+      list.hidden = true;
+      button.setAttribute("aria-expanded", "false");
+      if (restore) endPreview();
+      if (closeOpenSelect === close) closeOpenSelect = null;
+    };
+    const items = options.choices.map(([v, t]) => {
+      const item = document.createElement("button");
+      item.type = "button";
+      item.className = "select-option";
+      item.setAttribute("role", "option");
+      item.setAttribute("aria-selected", String(v === value));
+      item.tabIndex = -1;
+      item.textContent = t;
+      item.style.fontFamily = fontOf(v);
+      item.onpointerenter = () => preview(v);
+      item.onfocus = () => preview(v);
+      item.onclick = () => {
+        close();
+        if (v !== (m[key] ?? options.default)) apply(key, v);
+      };
+      list.append(item);
+      return item;
+    });
+    list.onpointerleave = () => endPreview();
+    list.onkeydown = (e) => {
+      const i = items.indexOf(document.activeElement);
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        const n = (i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+        items[n].focus();
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        close();
+        button.focus();
+      } else if (e.key === "Tab") close();
+    };
+    button.onclick = () => {
+      if (!list.hidden) return close();
+      closeOpenSelect?.();
+      if (options.fonts)
+        SceneRenderer.loadFonts({ modules: Object.keys(SceneSchema.fonts).map((k) => ({ fontFamily: k })) });
+      list.hidden = false;
+      button.setAttribute("aria-expanded", "true");
+      closeOpenSelect = close;
+      const current = items[options.choices.findIndex(([v]) => v === value)] || items[0];
+      current.scrollIntoView({ block: "nearest" });
+    };
+    button.onkeydown = (e) => {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        if (list.hidden) button.click();
+        items[Math.max(0, options.choices.findIndex(([v]) => v === value))].focus();
+      }
+    };
+    wrapper.append(title, button, list);
     $("properties").append(wrapper);
   }
   field("name", "レイヤー名", "text", { wide: true });
@@ -239,18 +377,19 @@ function properties() {
   field("height", "高さ", "number", { min: 10, max: 4320 });
   field("visible", "表示", "checkbox");
   field("locked", "ドラッグをロック", "checkbox");
-  field("opacity", "不透明度", "number", { min: 0, max: 1, step: 0.05 });
+  field("opacity", "不透明度", "number", { min: 0, max: 1, step: 0.05, slider: [0, 1, 0.01] });
   if (["title", "text"].includes(m.type))
     field("text", "表示テキスト", "textarea", { wide: true });
   if (m.type === "countdown") countdownFields();
   if (m.type === "chat")
     field("maxItems", "表示する件数", "number", { min: 1, max: 30 });
   if (["title", "text", "clock", "countdown", "chat", "alerts"].includes(m.type)) {
-    field("fontSize", "文字サイズ", "number", { min: 8, max: 500 });
+    field("fontSize", "文字サイズ", "number", { min: 8, max: 500, slider: [8, 300] });
     colorField("color", "文字色");
     field("fontFamily", "フォント", "select", {
       wide: true,
       default: "default",
+      fonts: true,
       choices: Object.entries(SceneSchema.fonts).map(([k, f]) => [k, f.label]),
     });
   }
@@ -266,6 +405,7 @@ function properties() {
     field("src", "ウィジェットURL（わんコメ、StreamElements など）", "text", { wide: true });
     field("embedMode", "表示方法", "select", {
       wide: true,
+      preview: false,
       choices: [
         ["iframe", "この配信画面の中に表示"],
         ["guide", "枠だけ（OBSに別のブラウザソースとして追加）"],
@@ -301,7 +441,7 @@ function properties() {
           ["back", "背面（背景）"],
         ],
       });
-      field("inset", "内側の余白(px)", "number", { min: 0, max: 1000 });
+      field("inset", "内側の余白(px)", "number", { min: 0, max: 1000, slider: [0, 300] });
       const remove = document.createElement("button");
       remove.type = "button";
       remove.className = "wide";
@@ -385,6 +525,9 @@ function properties() {
       b.type = "button";
       b.textContent = label;
       b.onclick = () => applyMany(values);
+      // Pointing at a look shows it on the canvas before choosing.
+      b.onpointerenter = b.onfocus = () => previewValues(m.id, values);
+      b.onpointerleave = b.onblur = () => endPreview();
       row.append(b);
     }
     $("properties").append(row);
@@ -404,22 +547,28 @@ function properties() {
       ],
     });
     colorField("strokeColor", "縁取りの色", false, "#000000");
-    field("strokeWidth", "縁取りの太さ(px)", "number", { min: 0, max: 40, default: 0 });
+    field("strokeWidth", "縁取りの太さ(px)", "number", { min: 0, max: 40, default: 0, slider: [0, 40] });
     colorField("shadowColor", "影の色", false, "#000000");
-    field("shadowBlur", "影のぼかし(px)", "number", { min: 0, max: 100, default: 0 });
-    field("shadowX", "影の横ずれ(px)", "number", { min: -100, max: 100, default: 0 });
-    field("shadowY", "影の縦ずれ(px)", "number", { min: -100, max: 100, default: 0 });
+    field("shadowBlur", "影のぼかし(px)", "number", { min: 0, max: 100, default: 0, slider: [0, 100] });
+    field("shadowX", "影の横ずれ(px)", "number", { min: -100, max: 100, default: 0, slider: [-100, 100] });
+    field("shadowY", "影の縦ずれ(px)", "number", { min: -100, max: 100, default: 0, slider: [-100, 100] });
   }
 
   function uploadField(key, text) {
+    const wrapper = document.createElement("div");
+    wrapper.className = "wide upload-field";
+    const title = document.createElement("span");
+    title.className = "field-label";
+    title.textContent = text;
     const label = document.createElement("label");
-    label.className = "wide";
-    label.textContent = text;
+    label.className = "file-button";
+    label.textContent = "画像ファイルを選ぶ";
     const input = document.createElement("input");
     input.type = "file";
     input.accept = "image/png,image/jpeg,image/gif,image/webp";
     label.append(input);
-    $("properties").append(label);
+    wrapper.append(title, label);
+    $("properties").append(wrapper);
     input.onchange = async () => {
       const file = input.files[0];
       if (!file) return;
@@ -519,6 +668,7 @@ function apply(key, value) {
   applyMany({ [key]: value });
 }
 function applyMany(values) {
+  endPreview();
   const next = structuredClone(scene);
   const item = next.modules.find((x) => x.id === selected);
   if (!item) return;
@@ -602,6 +752,8 @@ $("properties").onsubmit = (e) => e.preventDefault();
 // Saves the open scene; resolves to false (with a status message) on failure.
 async function saveScene() {
   if (!ready || sceneId === null) return false;
+  closeOpenSelect?.();
+  endPreview();
   const value = snapshot();
   $("save").disabled = true;
   try {

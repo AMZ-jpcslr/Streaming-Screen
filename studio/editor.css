@@ -701,6 +701,8 @@ dialog#templates::backdrop {
 }
 #viewport {
   margin: 0 auto;
+  /* Never overflow while the canvas is being re-fitted after a resize. */
+  max-width: 100%;
 }
 #guides {
   position: absolute;
@@ -797,4 +799,268 @@ dialog.panel-dialog section button {
   #viewport {
     flex: none;
   }
+}
+
+/* ---- Form controls in the page's own style (no browser-default widgets) ---- */
+input:focus,
+textarea:focus,
+select:focus,
+.select-button:focus-visible {
+  outline: none;
+  border-color: #a2f4dd;
+  box-shadow: 0 0 0 3px #a2f4dd33;
+}
+input,
+textarea,
+select {
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+input:hover:not(:focus):not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+textarea:hover:not(:focus),
+select:hover:not(:focus) {
+  border-color: #4a5a70;
+}
+textarea {
+  resize: vertical;
+  min-height: 64px;
+  line-height: 1.6;
+}
+input[type="number"] {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+  filter: invert(0.85) sepia(1) hue-rotate(110deg) saturate(2);
+  cursor: pointer;
+}
+/* Native select (OBS source list) */
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 32px;
+  background-image: linear-gradient(45deg, transparent 50%, #a2f4dd 50%),
+    linear-gradient(135deg, #a2f4dd 50%, transparent 50%);
+  background-position: calc(100% - 17px) 55%, calc(100% - 12px) 55%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+/* Checkbox and radio */
+input[type="checkbox"],
+input[type="radio"] {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  border: 1.5px solid #4a5a70;
+  border-radius: 5px;
+  background: #0c131d;
+  display: inline-grid;
+  place-content: center;
+  cursor: pointer;
+  vertical-align: middle;
+}
+input[type="radio"] {
+  border-radius: 50%;
+}
+input[type="checkbox"]::before {
+  content: "";
+  width: 10px;
+  height: 6px;
+  border-left: 2.5px solid #102920;
+  border-bottom: 2.5px solid #102920;
+  transform: translateY(-1px) rotate(-45deg) scale(0);
+  transition: transform 0.12s;
+}
+input[type="radio"]::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #102920;
+  transform: scale(0);
+  transition: transform 0.12s;
+}
+input[type="checkbox"]:checked,
+input[type="radio"]:checked {
+  background: #a2f4dd;
+  border-color: #a2f4dd;
+}
+input[type="checkbox"]:checked::before {
+  transform: translateY(-1px) rotate(-45deg) scale(1);
+}
+input[type="radio"]:checked::before {
+  transform: scale(1);
+}
+input[type="checkbox"]:focus-visible,
+input[type="radio"]:focus-visible {
+  box-shadow: 0 0 0 3px #a2f4dd55;
+}
+#properties label.check {
+  display: flex;
+  flex-direction: row-reverse;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  align-self: end;
+  min-height: 38px;
+}
+#properties label.check input {
+  margin: 0;
+}
+/* Slider + number */
+.slider-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+.slider-row input[type="number"] {
+  width: 76px;
+  flex: none;
+  margin: 0;
+}
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: 1;
+  height: 22px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: #344153;
+}
+input[type="range"]::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: #344153;
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: #a2f4dd;
+  border: 2px solid #102920;
+  box-shadow: 0 0 0 1px #a2f4dd;
+}
+input[type="range"]::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #a2f4dd;
+  border: 2px solid #102920;
+}
+input[type="range"]:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 4px #a2f4dd55;
+}
+/* Custom dropdown with live preview */
+.select-field {
+  position: relative;
+  margin: 12px 0;
+}
+.field-label {
+  display: block;
+  font-size: 12px;
+  color: #9cabbc;
+  margin-bottom: 6px;
+}
+.select-button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 10px;
+  background: #0c131d;
+  border-radius: 5px;
+  text-align: left;
+}
+.select-button > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.select-button::after {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid #a2f4dd;
+  border-bottom: 2px solid #a2f4dd;
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform 0.15s;
+}
+.select-button[aria-expanded="true"] {
+  border-color: #a2f4dd;
+}
+.select-button[aria-expanded="true"]::after {
+  transform: translateY(2px) rotate(-135deg);
+}
+.select-list {
+  position: absolute;
+  z-index: 50;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  max-height: 320px;
+  overflow-y: auto;
+  padding: 4px;
+  background: #141c28;
+  border: 1px solid #344153;
+  border-radius: 8px;
+  box-shadow: 0 14px 34px #000c;
+}
+.select-field:not(.wide) .select-list {
+  min-width: 160px;
+}
+.select-option {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  padding: 9px 10px;
+  font-size: 15px;
+  line-height: 1.3;
+}
+.select-option:hover,
+.select-option:focus-visible {
+  background: #22344a;
+  outline: none;
+}
+.select-option[aria-selected="true"] {
+  color: #a2f4dd;
+}
+.select-option[aria-selected="true"]::after {
+  content: " ✓";
+}
+/* Upload field */
+.upload-field {
+  margin: 12px 0;
+}
+.upload-field .file-button {
+  display: block;
+  text-align: center;
+  border-style: dashed;
+}
+#properties > .wide {
+  grid-column: 1/-1;
 }
