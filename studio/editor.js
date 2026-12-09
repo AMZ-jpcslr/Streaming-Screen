@@ -34,9 +34,27 @@ function adaptToFeatures(next) {
     }
   return next;
 }
+// Messages appear as a toast in the corner so they are visible wherever the user is
+// working. The popover API keeps the toast above open dialogs.
+let statusTimer;
 function status(message, error = false) {
-  $("status").textContent = message;
-  $("status").classList.toggle("error", error);
+  const el = $("status");
+  el.textContent = message;
+  el.classList.toggle("error", error);
+  // The save button already shows unsaved changes; do not toast on every edit.
+  if (!error && message === "未保存の変更があります") return;
+  try {
+    if (el.matches(":popover-open")) el.hidePopover();
+    el.showPopover?.();
+  } catch {}
+  el.classList.add("show");
+  clearTimeout(statusTimer);
+  statusTimer = setTimeout(() => {
+    el.classList.remove("show");
+    try {
+      el.hidePopover?.();
+    } catch {}
+  }, error ? 8000 : 3500);
 }
 async function request(url, options) {
   const r = await fetch(url, options);
@@ -64,11 +82,43 @@ function changed() {
   dirty = true;
   $("save").textContent = "保存して配信に反映 ●";
 }
+// On desktop the editor fills the window and the canvas is scaled to fit both the
+// width and the height of the free space; on narrow screens it follows the width.
+const wideLayout = matchMedia("(min-width: 1101px)");
 function fit() {
   if (!scene) return;
-  scale = $("viewport").clientWidth / scene.width;
+  const area = $("canvas-area");
+  let next = area.clientWidth / scene.width;
+  if (wideLayout.matches && area.clientHeight > 0)
+    next = Math.min(next, area.clientHeight / scene.height);
+  if (!(next > 0)) return;
+  scale = next;
   $("stage").style.transform = `scale(${scale})`;
+  // Lets handles keep the same on-screen size whatever the zoom.
+  $("stage").style.setProperty("--inv", String(1 / scale));
+  $("viewport").style.width = `${scene.width * scale}px`;
   $("viewport").style.height = `${scene.height * scale}px`;
+}
+// Redraws one module in place (used while typing), so other modules such as
+// embedded widgets are not reloaded on every keystroke.
+let pendingModule = null;
+function renderModuleSoon(id) {
+  if (pendingModule !== null && pendingModule !== id) render();
+  pendingModule = id;
+  requestAnimationFrame(() => {
+    if (pendingModule === null) return;
+    const target = pendingModule;
+    pendingModule = null;
+    const m = scene.modules.find((x) => x.id === target);
+    const old = $("stage").querySelector(`[data-id="${target}"]`);
+    if (!m || !old || !m.visible) return render();
+    const tmp = document.createElement("div");
+    SceneRenderer.render(tmp, { ...scene, modules: [m] }, true);
+    const fresh = tmp.firstElementChild;
+    if (!fresh) return render();
+    fresh.classList.toggle("selected", target === selected);
+    old.replaceWith(fresh);
+  });
 }
 function render() {
   SceneRenderer.render($("stage"), scene, true);
@@ -123,27 +173,58 @@ function properties() {
     if (options.min !== undefined) el.min = options.min;
     if (options.max !== undefined) el.max = options.max;
     if (options.step) el.step = options.step;
+    const read = () =>
+      type === "checkbox"
+        ? el.checked
+        : type === "number"
+          ? key === "maxItems"
+            ? Math.round(Number(el.value))
+            : Number(el.value)
+          : el.value;
+    // Text and numbers show on the canvas while typing; the edit becomes one undo
+    // step when the field is committed (Enter / leaving the field).
+    let before = null;
+    if (type === "number" || type === "textarea" || (type === "text" && key === "text"))
+      el.oninput = () => {
+        if (type === "number" && el.value === "") return;
+        const next = structuredClone(scene);
+        const item = next.modules.find((x) => x.id === m.id);
+        if (!item) return;
+        item[key] = read();
+        try {
+          SceneSchema.validate(next);
+        } catch {
+          return;
+        }
+        if (before === null) before = snapshot();
+        scene = next;
+        renderModuleSoon(m.id);
+      };
     el.onchange = () => {
       const next = structuredClone(scene);
       const item = next.modules.find((x) => x.id === m.id);
-      item[key] =
-        type === "checkbox"
-          ? el.checked
-          : type === "number"
-            ? key === "maxItems"
-              ? Math.round(Number(el.value))
-              : Number(el.value)
-            : el.value;
+      if (!item) return;
+      item[key] = read();
       try {
         if (type === "number" && el.value === "")
           throw new Error("数値を入力してください");
         SceneSchema.validate(next);
-        checkpoint();
+        if (before !== null) {
+          history.push(before);
+          if (history.length > 80) history.shift();
+          future = [];
+        } else checkpoint();
+        before = null;
         scene = next;
         changed();
         render();
         status("未保存の変更があります");
       } catch (e) {
+        if (before !== null) {
+          scene = JSON.parse(before);
+          before = null;
+          render();
+        }
         status(e.message, true);
         properties();
       }
@@ -639,7 +720,8 @@ $("stage").onpointerdown = (e) => {
     y: m.y,
     width: m.width,
     height: m.height,
-    resize: e.target.classList.contains("resize-handle"),
+    resize: e.target.classList.contains("resize-handle") ? e.target.dataset.dir || "se" : null,
+    targets: snapTargets(m.id),
     before: snapshot(),
     moved: false,
   };
@@ -653,19 +735,116 @@ $("stage").onpointermove = (e) => {
     dy = (e.clientY - drag.startY) / scale;
   if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 2) return;
   drag.moved = true;
+  const limit = SNAP_PX / scale;
+  const lines = [];
   if (drag.resize) {
-    m.width = Math.round(Math.max(10, Math.min(7680, drag.width + dx)));
-    m.height = Math.round(Math.max(10, Math.min(4320, drag.height + dy)));
-    drag.el.style.width = m.width + "px";
-    drag.el.style.height = m.height + "px";
+    const dir = drag.resize;
+    let L = drag.x,
+      T = drag.y,
+      R = drag.x + drag.width,
+      B = drag.y + drag.height;
+    if (dir.includes("e")) R += dx;
+    if (dir.includes("w")) L += dx;
+    if (dir.includes("s")) B += dy;
+    if (dir.includes("n")) T += dy;
+    if (e.shiftKey) {
+      // Keep the aspect ratio, anchored on the opposite side (or the centre).
+      const ratio = drag.width / drag.height;
+      let w = R - L,
+        h = B - T;
+      if (dir.length === 2) {
+        if (Math.abs(w / drag.width) >= Math.abs(h / drag.height)) h = w / ratio;
+        else w = h * ratio;
+      } else if (/[ew]/.test(dir)) h = w / ratio;
+      else w = h * ratio;
+      w = Math.max(10, w);
+      h = Math.max(10, h);
+      if (dir.includes("w")) L = R - w;
+      else if (dir.includes("e")) R = L + w;
+      else (L = drag.x + drag.width / 2 - w / 2), (R = L + w);
+      if (dir.includes("n")) T = B - h;
+      else if (dir.includes("s")) B = T + h;
+      else (T = drag.y + drag.height / 2 - h / 2), (B = T + h);
+    } else if (!e.altKey) {
+      const { xs, ys } = drag.targets;
+      const snapEdge = (value, targets, axis) => {
+        const hit = nearest([value], targets, limit);
+        if (!hit) return value;
+        lines.push([axis, hit.t]);
+        return value + hit.d;
+      };
+      if (dir.includes("e")) R = snapEdge(R, xs, "x");
+      if (dir.includes("w")) L = snapEdge(L, xs, "x");
+      if (dir.includes("s")) B = snapEdge(B, ys, "y");
+      if (dir.includes("n")) T = snapEdge(T, ys, "y");
+    }
+    if (R - L < 10) dir.includes("w") ? (L = R - 10) : (R = L + 10);
+    if (B - T < 10) dir.includes("n") ? (T = B - 10) : (B = T + 10);
+    m.x = Math.round(Math.max(-7680, Math.min(7680, L)));
+    m.y = Math.round(Math.max(-4320, Math.min(4320, T)));
+    m.width = Math.round(Math.max(10, Math.min(7680, R - L)));
+    m.height = Math.round(Math.max(10, Math.min(4320, B - T)));
+    Object.assign(drag.el.style, {
+      left: m.x + "px",
+      top: m.y + "px",
+      width: m.width + "px",
+      height: m.height + "px",
+    });
   } else {
-    m.x = Math.round(Math.max(-7680, Math.min(7680, drag.x + dx)));
-    m.y = Math.round(Math.max(-4320, Math.min(4320, drag.y + dy)));
+    let x = drag.x + dx,
+      y = drag.y + dy;
+    if (!e.altKey) {
+      const { xs, ys } = drag.targets;
+      const sx = nearest([x, x + m.width / 2, x + m.width], xs, limit);
+      if (sx) (x += sx.d), lines.push(["x", sx.t]);
+      const sy = nearest([y, y + m.height / 2, y + m.height], ys, limit);
+      if (sy) (y += sy.d), lines.push(["y", sy.t]);
+    }
+    m.x = Math.round(Math.max(-7680, Math.min(7680, x)));
+    m.y = Math.round(Math.max(-4320, Math.min(4320, y)));
     drag.el.style.left = m.x + "px";
     drag.el.style.top = m.y + "px";
   }
+  showGuides(lines);
 };
+// Snapping: module edges and centres stick to the canvas edges/centre and to the
+// edges/centres of other visible modules within SNAP_PX screen pixels.
+const SNAP_PX = 8;
+function snapTargets(id) {
+  const xs = [0, scene.width / 2, scene.width],
+    ys = [0, scene.height / 2, scene.height];
+  for (const o of scene.modules) {
+    if (o.id === id || !o.visible) continue;
+    xs.push(o.x, o.x + o.width / 2, o.x + o.width);
+    ys.push(o.y, o.y + o.height / 2, o.y + o.height);
+  }
+  return { xs, ys };
+}
+function nearest(edges, targets, limit) {
+  let best = null;
+  for (const edge of edges)
+    for (const t of targets) {
+      const d = t - edge;
+      if (Math.abs(d) <= limit && (!best || Math.abs(d) < Math.abs(best.d))) best = { d, t };
+    }
+  return best;
+}
+function showGuides(lines) {
+  const box = $("guides");
+  box.replaceChildren();
+  const seen = new Set();
+  for (const [axis, pos] of lines) {
+    const k = axis + pos;
+    if (seen.has(k)) continue;
+    seen.add(k);
+    const line = document.createElement("div");
+    line.className = `guide ${axis}`;
+    line.style[axis === "x" ? "left" : "top"] = `${pos * scale}px`;
+    box.append(line);
+  }
+}
 function endDrag() {
+  showGuides([]);
   if (!drag) return;
   if (drag.moved) {
     history.push(drag.before);
@@ -680,8 +859,20 @@ function endDrag() {
 $("stage").onpointerup = endDrag;
 $("stage").onpointercancel = endDrag;
 document.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+    e.preventDefault();
+    if (!ready || ColorPicker.isOpen()) return;
+    // Leaving the field commits a value that is still being typed.
+    document.activeElement?.blur?.();
+    saveScene();
+    return;
+  }
   if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || !ready || ColorPicker.isOpen()) return;
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+  if (document.querySelector("dialog[open]")) return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d") {
+    e.preventDefault();
+    if (current()) $("duplicate").click();
+  } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
     e.preventDefault();
     e.shiftKey ? travel(future, history) : travel(history, future);
   } else if (e.key === "Delete") $("remove").click();
@@ -773,7 +964,10 @@ window.addEventListener("beforeunload", (e) => {
     e.returnValue = "";
   }
 });
-new ResizeObserver(fit).observe($("viewport"));
+new ResizeObserver(fit).observe($("canvas-area"));
+wideLayout.addEventListener("change", fit);
+$("obs-open").onclick = () => $("obs-dialog").showModal();
+$("more-open").onclick = () => $("more-dialog").showModal();
 setInterval(() => {
   if (scene) SceneRenderer.tick($("stage"), scene);
 }, 1000);

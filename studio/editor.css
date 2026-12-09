@@ -217,10 +217,26 @@ label textarea {
 .file-button input {
   display: none;
 }
+/* Toast in the bottom-right corner. */
 #status {
-  padding: 12px;
-  border-left: 3px solid #a2f4dd;
+  display: none;
+  position: fixed;
+  inset: auto 20px 20px auto;
+  margin: 0;
+  max-width: min(440px, calc(100vw - 40px));
+  padding: 12px 16px;
+  border: 1px solid #2c4a46;
+  border-left: 4px solid #a2f4dd;
+  border-radius: 8px;
   background: #18242a;
+  color: #e4eaf4;
+  font-size: 13px;
+  line-height: 1.6;
+  box-shadow: 0 12px 32px #000a;
+  z-index: 1000;
+}
+#status.show {
+  display: block;
 }
 #status.error {
   border-color: #ff8484;
@@ -267,19 +283,32 @@ a:focus-visible {
     grid-template-columns: 1fr;
   }
 }
+/* Eight handles; sizes are divided by the canvas zoom so they stay ~12px on screen. */
 .resize-handle {
+  --hs: calc(12px * var(--inv, 1));
   display: none;
   position: absolute;
-  right: 0;
-  bottom: 0;
-  width: 24px;
-  height: 24px;
+  z-index: 10 !important;
+  width: var(--hs);
+  height: var(--hs);
   background: #a2f4dd;
-  border: 3px solid #102920;
-  cursor: nwse-resize;
+  border: calc(2px * var(--inv, 1)) solid #102920;
+  box-sizing: border-box;
 }
 .selected .resize-handle {
   display: block;
+}
+.resize-handle.nw { left: 0; top: 0; cursor: nwse-resize; }
+.resize-handle.n { left: calc(50% - var(--hs) / 2); top: 0; cursor: ns-resize; }
+.resize-handle.ne { right: 0; top: 0; cursor: nesw-resize; }
+.resize-handle.e { right: 0; top: calc(50% - var(--hs) / 2); cursor: ew-resize; }
+.resize-handle.se { right: 0; bottom: 0; cursor: nwse-resize; }
+.resize-handle.s { left: calc(50% - var(--hs) / 2); bottom: 0; cursor: ns-resize; }
+.resize-handle.sw { left: 0; bottom: 0; cursor: nesw-resize; }
+.resize-handle.w { left: 0; top: calc(50% - var(--hs) / 2); cursor: ew-resize; }
+.module.selected {
+  outline-width: calc(2px * var(--inv, 1));
+  outline-offset: calc(-2px * var(--inv, 1));
 }
 label.inline {
   display: inline-flex;
@@ -667,13 +696,105 @@ dialog#templates::backdrop {
   font-size: 11px;
   padding: 6px 8px;
 }
-/* Keep the canvas in view while editing a long list of settings. */
+#canvas-area {
+  width: 100%;
+}
+#viewport {
+  margin: 0 auto;
+}
+#guides {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+}
+.guide {
+  position: absolute;
+  background: #ff5fd2;
+}
+.guide.x {
+  top: 0;
+  bottom: 0;
+  width: 1px;
+}
+.guide.y {
+  left: 0;
+  right: 0;
+  height: 1px;
+}
+h2.first {
+  margin-top: 0;
+}
+aside .actions {
+  margin-bottom: 10px;
+}
+.canvas-note {
+  margin: 8px 0 0;
+  font-size: 11px;
+  line-height: 1.6;
+}
+dialog.panel-dialog {
+  background: #141a24;
+  color: inherit;
+  border: 1px solid #27303d;
+  border-radius: 12px;
+  width: min(640px, calc(100% - 32px));
+  padding: 8px 24px 20px;
+}
+dialog.panel-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.6);
+}
+dialog.panel-dialog section button {
+  margin-top: 10px;
+}
+/* Desktop: the editor fills the window. Only the side panels scroll; the canvas
+   always stays in view, sized to the free space. */
 @media (min-width: 1101px) {
-  .properties {
-    position: sticky;
-    top: 0;
-    align-self: start;
-    max-height: 100vh;
+  body {
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    height: 56px;
+    flex: none;
+  }
+  main {
+    flex: 1;
+    min-height: 0;
+    grid-template-rows: minmax(0, 1fr);
+  }
+  main > aside,
+  .workspace {
+    min-height: 0;
     overflow-y: auto;
+  }
+  aside {
+    padding: 18px 16px;
+  }
+  .workspace {
+    display: flex;
+    flex-direction: column;
+    padding: 12px 20px 14px;
+  }
+  .scenebar,
+  .scene-actions,
+  .toolbar {
+    flex: none;
+  }
+  .toolbar {
+    margin-bottom: 10px;
+  }
+  #canvas-area {
+    flex: 1;
+    min-height: 200px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  #viewport {
+    flex: none;
   }
 }
