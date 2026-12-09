@@ -315,3 +315,116 @@ test("an https contact is rendered as an inquiry form link", async () => {
     fs.rmSync(dir3, { recursive: true, force: true });
   }
 });
+
+test("text decoration and countdown fields are validated", () => {
+  const base = () => ({ version: 1, width: 1920, height: 1080, modules: [{ ...create("countdown"), fontFamily: "zenMaru", fontWeight: "bold", align: "center", strokeColor: "#000000", strokeWidth: 4, shadowColor: "#00000099", shadowBlur: 8, shadowX: 2, shadowY: 2 }] });
+  assert.doesNotThrow(() => validate(base()));
+  for (const mutate of [
+    (m) => (m.fontFamily = "Comic Sans; color:red"),
+    (m) => (m.strokeWidth = 99),
+    (m) => (m.strokeColor = "red"),
+    (m) => (m.shadowX = -500),
+    (m) => (m.align = "justify"),
+    (m) => (m.target = "tomorrow"),
+  ]) {
+    const s = base();
+    mutate(s.modules[0]);
+    assert.throws(() => validate(s));
+  }
+});
+
+test("countdown text formats days, hours and the end message", () => {
+  globalThis.SceneSchema = require("../studio/schema");
+  require("../studio/render");
+  const R = globalThis.SceneRenderer;
+  const m = { target: 1_000_000_000, text: "開始！" };
+  assert.equal(R.countdown(m, m.target - 65_000), "01:05");
+  assert.equal(R.countdown(m, m.target - 3_725_000), "1:02:05");
+  assert.equal(R.countdown(m, m.target - 90_061_000), "1日 01:01:01");
+  assert.equal(R.countdown(m, m.target), "開始！");
+  assert.equal(R.countdown({ target: 0, text: "" }), "--:--");
+});
+
+test("users can keep several scenes, each with its own OBS URL", async () => {
+  const a = await login("dave");
+  const other = await login("erin");
+  const list0 = await (await a("/api/scenes")).json();
+  assert.equal(list0.scenes.length, 1);
+  const main = list0.scenes[0];
+  assert.equal(main.name, "メイン");
+  // the legacy single-scene API is the first scene
+  assert.equal((await (await a("/api/scene")).json()).overlayPath, main.overlayPath);
+
+  const waiting = await (await a.json("/api/scenes", "POST", { name: "待機", scene: scene() })).json();
+  assert.ok(waiting.id);
+  assert.notEqual(waiting.overlayPath, main.overlayPath);
+  assert.equal((await a.json("/api/scenes", "POST", { name: "" })).status, 400);
+  assert.equal((await a.json("/api/scenes", "POST", { name: "x", scene: { version: 1 } })).status, 400);
+
+  const keyMain = main.overlayPath.split("/").pop();
+  const keyWait = waiting.overlayPath.split("/").pop();
+  assert.deepEqual((await (await fetch(`${base}/api/overlay/${keyWait}/scene`)).json()).modules.length, 5);
+  assert.deepEqual((await (await fetch(`${base}/api/overlay/${keyMain}/scene`)).json()).modules, []);
+
+  // saving one scene only reaches overlays of that scene
+  const mainStream = await sse(`/api/overlay/${keyMain}/events`);
+  const waitStream = await sse(`/api/overlay/${keyWait}/events`);
+  await mainStream.next((e) => e.event === "scene");
+  await waitStream.next((e) => e.event === "scene");
+  const next = { ...scene(), width: 1280, height: 720 };
+  const saved = await (await a.json(`/api/scenes/${waiting.id}`, "PUT", next)).json();
+  assert.equal(saved.overlays, 1);
+  assert.equal((await waitStream.next((e) => e.event === "scene")).data.width, 1280);
+  await assert.rejects(mainStream.next((e) => e.event === "scene", 600));
+
+  // other users cannot see or change it
+  assert.equal((await other(`/api/scenes/${waiting.id}`)).status, 404);
+  assert.equal((await other.json(`/api/scenes/${waiting.id}`, "PUT", scene())).status, 404);
+  assert.equal((await other(`/api/scenes/${waiting.id}`, { method: "DELETE" })).status, 404);
+
+  // rename, reorder
+  assert.equal((await a.json(`/api/scenes/${waiting.id}`, "PATCH", { name: "  オープニング  " })).status, 200);
+  assert.equal((await a.json("/api/scenes/order", "PUT", { ids: [waiting.id, main.id] })).status, 200);
+  assert.equal((await a.json("/api/scenes/order", "PUT", { ids: [waiting.id] })).status, 400);
+  const list1 = (await (await a("/api/scenes")).json()).scenes;
+  assert.deepEqual(list1.map((x) => x.name), ["オープニング", "メイン"]);
+
+  // rotating one scene's key revokes only its overlays
+  const rotated = await (await a(`/api/scenes/${waiting.id}/rotate`, { method: "POST" })).json();
+  assert.ok(await waitStream.next((e) => e.event === "revoked"));
+  assert.equal((await fetch(`${base}/api/overlay/${keyWait}/scene`)).status, 404);
+  assert.equal((await fetch(`${base}/api/overlay/${rotated.overlayPath.split("/").pop()}/scene`)).status, 200);
+  assert.equal((await fetch(`${base}/api/overlay/${keyMain}/scene`)).status, 200);
+
+  // delete; the last scene stays
+  assert.equal((await a(`/api/scenes/${waiting.id}`, { method: "DELETE" })).status, 200);
+  assert.equal((await a(`/api/scenes/${main.id}`, { method: "DELETE" })).status, 400);
+  mainStream.close();
+  waitStream.close();
+});
+
+test("an existing single-scene database migrates without changing the OBS URL", () => {
+  const { DatabaseSync } = require("node:sqlite");
+  const { openDb } = require("../lib/db");
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), "ss-migrate-"));
+  const old = new DatabaseSync(path.join(d, "streaming-screen.db"));
+  old.exec(`
+    CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, google_sub TEXT NOT NULL UNIQUE, email TEXT NOT NULL DEFAULT '', name TEXT NOT NULL DEFAULT '', yt_enabled INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT (datetime('now')));
+    CREATE TABLE scenes (user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, data TEXT NOT NULL, overlay_key TEXT NOT NULL UNIQUE, updated_at TEXT NOT NULL DEFAULT (datetime('now')));
+    INSERT INTO users (google_sub, name) VALUES ('g1', 'old user');
+  `);
+  const data = JSON.stringify(scene());
+  old.prepare("INSERT INTO scenes (user_id, data, overlay_key) VALUES (1, ?, ?)").run(data, "k".repeat(32));
+  old.close();
+  for (let i = 0; i < 2; i++) {
+    // opening twice must not duplicate the scene
+    const db = openDb(d);
+    const list = db.listScenes(1);
+    assert.equal(list.length, 1);
+    assert.equal(list[0].overlay_key, "k".repeat(32));
+    assert.equal(list[0].data, data);
+    assert.equal(db.sceneByKey("k".repeat(32)).user_id, 1);
+    db.close();
+  }
+  fs.rmSync(d, { recursive: true, force: true });
+});

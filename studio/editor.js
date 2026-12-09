@@ -6,11 +6,15 @@ let scene,
   ready = false,
   scale = 1,
   history = [],
-  future = [];
+  future = [],
+  scenes = [],
+  sceneId = null,
+  maxScenes = 20;
 const labels = {
   title: "T  表題",
   text: "≡  テキスト",
   clock: "◷  時計",
+  countdown: "⏱  カウントダウン",
   image: "▧  画像",
   panel: "▣  パネル",
   vtuber: "◇  VTube Studio",
@@ -115,7 +119,7 @@ function properties() {
       }
     else if (type !== "textarea") el.type = type;
     if (type === "checkbox") el.checked = m[key];
-    else el.value = m[key];
+    else el.value = m[key] ?? options.default ?? "";
     if (options.min !== undefined) el.min = options.min;
     if (options.max !== undefined) el.max = options.max;
     if (options.step) el.step = options.step;
@@ -157,12 +161,19 @@ function properties() {
   field("opacity", "不透明度", "number", { min: 0, max: 1, step: 0.05 });
   if (["title", "text"].includes(m.type))
     field("text", "表示テキスト", "textarea", { wide: true });
+  if (m.type === "countdown") countdownFields();
   if (m.type === "chat")
     field("maxItems", "表示する件数", "number", { min: 1, max: 30 });
-  if (["title", "text", "clock", "chat", "alerts"].includes(m.type)) {
+  if (["title", "text", "clock", "countdown", "chat", "alerts"].includes(m.type)) {
     field("fontSize", "文字サイズ", "number", { min: 8, max: 500 });
     colorField("color", "文字色");
+    field("fontFamily", "フォント", "select", {
+      wide: true,
+      default: "default",
+      choices: Object.entries(SceneSchema.fonts).map(([k, f]) => [k, f.label]),
+    });
   }
+  if (["title", "text", "clock", "countdown"].includes(m.type)) textStyleFields();
   if (m.type !== "vtuber")
     colorField("background", "背景色", true);
   if (m.type === "clock") {
@@ -227,6 +238,98 @@ function properties() {
     $("properties").append(hint);
   }
 
+  function heading(text) {
+    const head = document.createElement("h3");
+    head.className = "wide";
+    head.textContent = text;
+    $("properties").append(head);
+  }
+  function hintText(text) {
+    const p = document.createElement("p");
+    p.className = "muted wide";
+    p.textContent = text;
+    $("properties").append(p);
+  }
+
+  function countdownFields() {
+    const wrapper = document.createElement("label");
+    wrapper.className = "wide";
+    wrapper.textContent = "開始日時（この時刻までカウントダウン）";
+    const input = document.createElement("input");
+    input.type = "datetime-local";
+    input.id = "prop-target";
+    if (m.target) {
+      const d = new Date(m.target);
+      const pad = (n) => String(n).padStart(2, "0");
+      input.value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+    input.onchange = () => {
+      const t = new Date(input.value).getTime();
+      if (!Number.isFinite(t)) return status("日時を入力してください", true);
+      apply("target", t);
+    };
+    wrapper.append(input);
+    $("properties").append(wrapper);
+    const quick = document.createElement("div");
+    quick.className = "style-presets";
+    for (const min of [5, 10, 15, 30, 60]) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = `今から${min}分`;
+      b.onclick = () => apply("target", Math.ceil((Date.now() + min * 60000) / 60000) * 60000);
+      quick.append(b);
+    }
+    $("properties").append(quick);
+    field("text", "時間になったら表示する文字", "text", { wide: true });
+    hintText("OBSを開いているPCの時計で数えます。待機画面に置いて、配信開始時刻を設定してください。保存後に時刻を変えると、OBSの表示もすぐ切り替わります。");
+  }
+
+  // Font weight, alignment, outline and shadow, plus one-click looks.
+  function textStyleFields() {
+    heading("文字の装飾");
+    const fs = m.fontSize;
+    const clamp = (v, max) => Math.max(1, Math.min(max, Math.round(v)));
+    const presets = [
+      ["装飾なし", { strokeWidth: 0, shadowBlur: 0, shadowX: 0, shadowY: 0 }],
+      ["黒フチ", { color: "#ffffff", strokeColor: "#000000", strokeWidth: clamp(fs * 0.07, 40), shadowBlur: 0, shadowX: 0, shadowY: 0 }],
+      ["白フチ", { color: "#2b2b3a", strokeColor: "#ffffff", strokeWidth: clamp(fs * 0.07, 40), shadowBlur: 0, shadowX: 0, shadowY: 0 }],
+      ["ポップ", { color: "#ffffff", strokeColor: "#ff6fa8", strokeWidth: clamp(fs * 0.08, 40), shadowColor: "#00000099", shadowBlur: 0, shadowX: clamp(fs * 0.06, 100), shadowY: clamp(fs * 0.06, 100) }],
+      ["影", { strokeWidth: 0, shadowColor: "#000000cc", shadowBlur: clamp(fs * 0.12, 100), shadowX: clamp(fs * 0.05, 100), shadowY: clamp(fs * 0.05, 100) }],
+      ["ネオン", { color: "#ffffff", strokeWidth: 0, shadowColor: "#ff4fd8", shadowBlur: clamp(fs * 0.4, 100), shadowX: 0, shadowY: 0 }],
+    ];
+    const row = document.createElement("div");
+    row.className = "style-presets";
+    for (const [label, values] of presets) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = label;
+      b.onclick = () => applyMany(values);
+      row.append(b);
+    }
+    $("properties").append(row);
+    field("fontWeight", "太さ", "select", {
+      default: m.type === "title" ? "bold" : "normal",
+      choices: [
+        ["normal", "標準"],
+        ["bold", "太字"],
+      ],
+    });
+    field("align", "揃え", "select", {
+      default: "left",
+      choices: [
+        ["left", "左"],
+        ["center", "中央"],
+        ["right", "右"],
+      ],
+    });
+    colorField("strokeColor", "縁取りの色", false, "#000000");
+    field("strokeWidth", "縁取りの太さ(px)", "number", { min: 0, max: 40, default: 0 });
+    colorField("shadowColor", "影の色", false, "#000000");
+    field("shadowBlur", "影のぼかし(px)", "number", { min: 0, max: 100, default: 0 });
+    field("shadowX", "影の横ずれ(px)", "number", { min: -100, max: 100, default: 0 });
+    field("shadowY", "影の縦ずれ(px)", "number", { min: -100, max: 100, default: 0 });
+  }
+
   function uploadField(key, text) {
     const label = document.createElement("label");
     label.className = "wide";
@@ -265,7 +368,7 @@ function properties() {
 
   // Paint-app style colour picker (studio/colorpicker.js). Changes preview live and
   // become one undo step when the picker closes.
-  function colorField(key, text, allowTransparent) {
+  function colorField(key, text, allowTransparent, fallback = "#000000") {
     const wrapper = document.createElement("div");
     wrapper.className = "color-field";
     const title = document.createElement("span");
@@ -282,13 +385,13 @@ function properties() {
       chip.style.setProperty("--c", value);
       code.textContent = value === "transparent" ? "透明" : value;
     };
-    show(m[key]);
+    show(m[key] ?? fallback);
     button.append(chip, code);
     const id = m.id;
     button.onclick = () => {
       if (ColorPicker.isOpen()) return ColorPicker.close(true);
       const before = snapshot();
-      const original = m[key];
+      const original = m[key] ?? fallback;
       const set = (value) => {
         const item = scene.modules.find((x) => x.id === id);
         if (item) item[key] = value;
@@ -332,10 +435,13 @@ async function uploadImage(file) {
 }
 // Commit one property change through validation and undo history.
 function apply(key, value) {
+  applyMany({ [key]: value });
+}
+function applyMany(values) {
   const next = structuredClone(scene);
   const item = next.modules.find((x) => x.id === selected);
   if (!item) return;
-  item[key] = value;
+  Object.assign(item, values);
   try {
     SceneSchema.validate(next);
     checkpoint();
@@ -412,13 +518,14 @@ for (const [type, label] of Object.entries(labels)) {
   $("add").append(b);
 }
 $("properties").onsubmit = (e) => e.preventDefault();
-$("save").onclick = async () => {
-  if (!ready) return;
+// Saves the open scene; resolves to false (with a status message) on failure.
+async function saveScene() {
+  if (!ready || sceneId === null) return false;
   const value = snapshot();
   $("save").disabled = true;
   try {
     SceneSchema.validate(scene);
-    const r = await request("/api/scene", {
+    const r = await request(`/api/scenes/${sceneId}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: value,
@@ -430,14 +537,17 @@ $("save").onclick = async () => {
     status(
       r.overlays
         ? `保存しました。開いているOBS画面（${r.overlays}）に反映しました`
-        : "保存しました。OBSでURLを開くと表示されます",
+        : "保存しました。OBSでこのシーンのURLを開くと表示されます",
     );
+    return true;
   } catch (e) {
     status(e.message, true);
+    return false;
   } finally {
     $("save").disabled = false;
   }
-};
+}
+$("save").onclick = saveScene;
 for (const [id, key] of [
   ["canvas-width", "width"],
   ["canvas-height", "height"],
@@ -604,10 +714,12 @@ $("reveal").onclick = () => {
   $("reveal").textContent = hidden ? "隠す" : "表示";
 };
 $("rotate").onclick = async () => {
-  if (!confirm("OBS用URLを作り直します。今のURLはすぐに使えなくなり、OBSのブラウザソースに新しいURLを貼り直す必要があります。続けますか？")) return;
+  if (!confirm("このシーンのOBS用URLを作り直します。今のURLはすぐに使えなくなり、OBSのブラウザソースに新しいURLを貼り直す必要があります。続けますか？")) return;
   try {
-    const { overlayPath } = await request("/api/overlay-key/rotate", { method: "POST" });
+    const { overlayPath } = await request(`/api/scenes/${sceneId}/rotate`, { method: "POST" });
     setOverlayPath(overlayPath);
+    const info = scenes.find((x) => x.id === sceneId);
+    if (info) info.overlayPath = overlayPath;
     status("新しいOBS用URLを発行しました。OBSに貼り直してください");
   } catch (e) {
     status(e.message, true);
@@ -631,7 +743,7 @@ $("export").onclick = () => {
   );
   const a = document.createElement("a");
   a.href = url;
-  a.download = "streaming-screen.json";
+  a.download = `streaming-screen-${scenes.find((x) => x.id === sceneId)?.name || "scene"}.json`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
@@ -728,21 +840,21 @@ $("obs-apply").onclick = async () => {
   }
 };
 $("save").disabled = true;
-Promise.all([request("/api/scene"), loadMe()])
-  .then(([value]) => {
-    scene = SceneSchema.validate(value.scene);
-    setOverlayPath(value.overlayPath);
-    if (value.isNew && !sessionStorage.getItem("ss-templates-shown")) {
-      sessionStorage.setItem("ss-templates-shown", "1");
-      openTemplates();
-    }
+Promise.all([loadScenes(), loadMe()])
+  .then(async () => {
+    const last = Number(localStorage.getItem("ss-last-scene"));
+    const v = await openScene(scenes.some((x) => x.id === last) ? last : scenes[0].id);
     ready = true;
     $("save").disabled = false;
     $("add")
       .querySelectorAll("button")
       .forEach((b) => (b.disabled = false));
-    render();
+    renderSceneBar();
     status("準備できました。モジュールを追加して配信画面を作りましょう");
+    if (v.isNew && scenes.length === 1 && !sessionStorage.getItem("ss-templates-shown")) {
+      sessionStorage.setItem("ss-templates-shown", "1");
+      openTemplates("replace");
+    }
   })
   .catch((e) =>
     status(
@@ -751,11 +863,158 @@ Promise.all([request("/api/scene"), loadMe()])
     ),
   );
 
+// ---- Scenes (one OBS URL each) ----
+async function loadScenes() {
+  const r = await request("/api/scenes");
+  scenes = r.scenes;
+  maxScenes = r.max;
+  renderSceneBar();
+}
+function renderSceneBar() {
+  const tabs = $("scene-tabs");
+  tabs.replaceChildren();
+  for (const info of scenes) {
+    const b = document.createElement("button");
+    b.setAttribute("role", "tab");
+    b.setAttribute("aria-selected", String(info.id === sceneId));
+    b.textContent = info.name;
+    b.title = `${info.name}（モジュール ${info.modules}個）`;
+    b.onclick = () => switchScene(info.id);
+    tabs.append(b);
+  }
+  const i = scenes.findIndex((x) => x.id === sceneId);
+  $("scene-add").disabled = !ready || scenes.length >= maxScenes;
+  $("scene-duplicate").disabled = !ready || scenes.length >= maxScenes;
+  $("scene-rename").disabled = !ready;
+  $("scene-delete").disabled = !ready || scenes.length <= 1;
+  $("scene-left").disabled = !ready || i <= 0;
+  $("scene-right").disabled = !ready || i < 0 || i >= scenes.length - 1;
+  const name = scenes[i]?.name;
+  $("overlay-scene").textContent = name ? `「${name}」シーン用` : "";
+}
+async function openScene(id) {
+  const v = await request(`/api/scenes/${id}`);
+  scene = SceneSchema.validate(v.scene);
+  sceneId = v.id;
+  history = [];
+  future = [];
+  selected = null;
+  dirty = false;
+  $("save").textContent = "保存して配信に反映";
+  setOverlayPath(v.overlayPath);
+  localStorage.setItem("ss-last-scene", String(v.id));
+  renderSceneBar();
+  render();
+  properties();
+  return v;
+}
+// Unsaved changes are saved first, so switching never loses work.
+async function switchScene(id) {
+  if (!ready || id === sceneId) return;
+  if (dirty && !(await saveScene())) return;
+  try {
+    const v = await openScene(id);
+    status(`「${v.name}」シーンを開きました。OBSではこのシーン用のURLを使います`);
+  } catch (e) {
+    status(e.message, true);
+  }
+}
+async function createScene(name, data) {
+  if (scenes.length >= maxScenes) throw new Error(`シーンは${maxScenes}個までです`);
+  const created = await request("/api/scenes", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name, scene: data }),
+  });
+  scenes.push(created);
+  return created;
+}
+$("scene-add").onclick = () => ready && openTemplates("new");
+$("scene-rename").onclick = async () => {
+  const info = scenes.find((x) => x.id === sceneId);
+  const name = prompt("シーン名（40文字まで）", info?.name || "")?.trim();
+  if (!name || name === info?.name) return;
+  try {
+    const r = await request(`/api/scenes/${sceneId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+    });
+    info.name = r.name;
+    renderSceneBar();
+    status("シーン名を変更しました");
+  } catch (e) {
+    status(e.message, true);
+  }
+};
+$("scene-duplicate").onclick = async () => {
+  const info = scenes.find((x) => x.id === sceneId);
+  try {
+    SceneSchema.validate(scene);
+    const created = await createScene(`${info.name} コピー`.slice(0, 40), scene);
+    await switchScene(created.id);
+    status("シーンを複製しました。新しいシーンには別のOBS用URLが付きます");
+  } catch (e) {
+    status(e.message, true);
+  }
+};
+$("scene-delete").onclick = async () => {
+  const info = scenes.find((x) => x.id === sceneId);
+  if (!confirm(`「${info.name}」シーンを削除します。このシーンのOBS用URLは使えなくなります。元に戻せません。続けますか？`)) return;
+  try {
+    await request(`/api/scenes/${sceneId}`, { method: "DELETE" });
+    dirty = false;
+    scenes = scenes.filter((x) => x.id !== sceneId);
+    await openScene(scenes[0].id);
+    status(`「${info.name}」シーンを削除しました`);
+  } catch (e) {
+    status(e.message, true);
+  }
+};
+for (const [id, step] of [["scene-left", -1], ["scene-right", 1]])
+  $(id).onclick = async () => {
+    const i = scenes.findIndex((x) => x.id === sceneId);
+    const j = i + step;
+    if (i < 0 || j < 0 || j >= scenes.length) return;
+    const next = [...scenes];
+    [next[i], next[j]] = [next[j], next[i]];
+    try {
+      await request("/api/scenes/order", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids: next.map((x) => x.id) }),
+      });
+      scenes = next;
+      renderSceneBar();
+    } catch (e) {
+      status(e.message, true);
+    }
+  };
+
 // ---- Templates ----
-function openTemplates() {
+const blankTemplate = {
+  id: "blank",
+  name: "空のシーン",
+  description: "何も置かれていないシーンから自由に作ります。",
+  build: () => ({ version: 1, width: scene?.width || 1920, height: scene?.height || 1080, modules: [] }),
+};
+function templateMode() {
+  return document.querySelector('input[name="template-mode"]:checked').value;
+}
+function updateTemplateHelp() {
+  $("template-help").textContent =
+    templateMode() === "new"
+      ? "選んだテンプレートを新しいシーン（専用のOBS用URL付き）として追加します。選んだあとも自由に編集できます。"
+      : "今開いているシーンのレイアウトを置き換えます。保存するまで配信には反映されません。";
+}
+for (const r of document.querySelectorAll('input[name="template-mode"]')) r.onchange = updateTemplateHelp;
+function openTemplates(mode = "new") {
+  document.querySelector(`input[name="template-mode"][value="${mode}"]`).checked = true;
+  updateTemplateHelp();
+  $("templates-title").textContent = mode === "new" ? "シーンを追加" : "テンプレートから始める";
   const list = $("template-list");
   list.replaceChildren();
-  for (const t of SceneTemplates) {
+  for (const t of [blankTemplate, ...SceneTemplates]) {
     const b = document.createElement("button");
     const thumb = document.createElement("div");
     thumb.className = "thumb";
@@ -770,7 +1029,19 @@ function openTemplates() {
     desc.className = "muted";
     desc.textContent = t.description;
     b.append(thumb, title, desc);
-    b.onclick = () => {
+    b.onclick = async () => {
+      if (templateMode() === "new") {
+        try {
+          const created = await createScene(t.sceneName || t.name, adaptToFeatures(t.build()));
+          $("templates").close();
+          await switchScene(created.id);
+          status(`「${created.name}」シーンを追加しました。編集して保存し、このシーン用のURLをOBSに貼ってください`);
+        } catch (e) {
+          status(e.message, true);
+          $("templates").close();
+        }
+        return;
+      }
       checkpoint();
       scene = adaptToFeatures(t.build());
       selected = null;
@@ -787,7 +1058,40 @@ function openTemplates() {
   }
   $("templates").showModal();
 }
-$("templates-open").onclick = () => ready && openTemplates();
+$("templates-open").onclick = () => ready && openTemplates("replace");
+// Adds the usual set for one stream: waiting, main and ending scenes.
+$("template-set").onclick = async () => {
+  const set = [["waiting", "待機"], ["talk", "本編"], ["ending", "エンディング"]];
+  // An untouched empty scene (e.g. a new account's first one) becomes "待機",
+  // so its OBS URL keeps working.
+  const reuse = !dirty && scene.modules.length === 0;
+  if (scenes.length + set.length - (reuse ? 1 : 0) > maxScenes) return status(`シーンは${maxScenes}個までです`, true);
+  $("template-set").disabled = true;
+  try {
+    let first;
+    for (const [id, name] of set) {
+      const data = adaptToFeatures(SceneTemplates.find((x) => x.id === id).build());
+      if (reuse && !first) {
+        await request(`/api/scenes/${sceneId}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+        await request(`/api/scenes/${sceneId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) });
+        first = scenes.find((x) => x.id === sceneId);
+        first.name = name;
+        first.modules = data.modules.length;
+        continue;
+      }
+      const created = await createScene(name, data);
+      first ||= created;
+    }
+    $("templates").close();
+    if (first.id === sceneId) await openScene(sceneId);
+    else await switchScene(first.id);
+    status("「待機」「本編」「エンディング」の3シーンを追加しました。それぞれのURLをOBSの各シーンに貼ってください");
+  } catch (e) {
+    status(e.message, true);
+  } finally {
+    $("template-set").disabled = false;
+  }
+};
 
 // ---- Account & YouTube ----
 async function loadMe() {
