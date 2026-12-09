@@ -285,3 +285,16 @@ test("with YouTube features off, YouTube routes and policy text are hidden", asy
     fs.rmSync(dir2, { recursive: true, force: true });
   }
 });
+
+test("decoration images accept uploads/https and validate layer and inset", () => {
+  const s = scene();
+  Object.assign(s.modules[0], { frameSrc: "/uploads/u/1/abc.png", frameLayer: "back", inset: 24 });
+  assert.doesNotThrow(() => validate(s));
+  s.modules[0].frameSrc = "https://example.com/frame.png";
+  assert.doesNotThrow(() => validate(s));
+  for (const [k, v] of [["frameSrc", "javascript:alert(1)"], ["frameSrc", "http://example.com/x.png"], ["frameLayer", "middle"], ["inset", -1], ["inset", 5000]]) {
+    const t = scene();
+    Object.assign(t.modules[0], { frameSrc: "/uploads/u/1/abc.png", [k]: v });
+    assert.throws(() => validate(t), `${k}=${v}`);
+  }
+});

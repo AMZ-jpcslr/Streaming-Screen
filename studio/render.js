@@ -16,7 +16,8 @@ globalThis.SceneRenderer = {
     stage.style.height = `${scene.height}px`;
     for (const m of scene.modules) {
       if (!m.visible || (m.type === "vtuber" && !editor)) continue;
-      if (m.type === "embed" && !editor && (!m.src || m.embedMode === "guide")) continue;
+      // A widget frame without its own content still shows the streamer's decoration art.
+      if (m.type === "embed" && !editor && (!m.src || m.embedMode === "guide") && !m.frameSrc) continue;
       const el = document.createElement("div");
       el.className = `module ${m.type}`;
       el.dataset.id = m.id;
@@ -96,6 +97,22 @@ globalThis.SceneRenderer = {
       else if (m.type !== "panel")
         el.textContent =
           m.type === "image" ? (editor ? "画像を選択" : "") : m.text;
+      if (m.inset) el.style.padding = `${m.inset}px`;
+      if (m.frameSrc) {
+        // The streamer's own decoration art (frame or backdrop) stretched over the module.
+        const deco = document.createElement("img");
+        deco.className = "decoration";
+        deco.src = m.frameSrc;
+        deco.alt = "";
+        deco.draggable = false;
+        Object.assign(deco.style, { position: "absolute", inset: "0", width: "100%", height: "100%", objectFit: "fill", pointerEvents: "none", zIndex: m.frameLayer === "back" ? "-1" : "2" });
+        el.style.isolation = "isolate";
+        for (const child of el.children) {
+          child.style.position ||= "relative";
+          child.style.zIndex = "1";
+        }
+        el.prepend(deco);
+      }
       stage.append(el);
       if (editor && !m.locked) {
         const handle = document.createElement("span");

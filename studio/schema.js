@@ -48,6 +48,14 @@
         typeof m.date !== "boolean"
       )
         throw new Error("表示設定が不正です");
+      if (m.frameSrc !== undefined) {
+        if (typeof m.frameSrc !== "string" || (m.frameSrc && !/^\/uploads\/(?:images\/|u\/\d+\/)?[\w.-]+$/.test(m.frameSrc) && !/^https:\/\/[^\s]+$/i.test(m.frameSrc)))
+          throw new Error("装飾画像はアップロード画像かhttps のURLを指定してください");
+      }
+      if (m.frameLayer !== undefined && !["front", "back"].includes(m.frameLayer))
+        throw new Error("装飾画像の重ね方が不正です");
+      if (m.inset !== undefined && !number(m.inset, 0, 1000))
+        throw new Error("内側の余白は0〜1000で指定してください");
       if (m.type === "embed") {
         if (m.src && !/^(https:\/\/[^\s]+|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/[^\s]*)?)$/i.test(m.src))
           throw new Error("ウィジェットURLは https:// か http://localhost のURLを指定してください");

@@ -161,10 +161,10 @@ function properties() {
     field("maxItems", "表示する件数", "number", { min: 1, max: 30 });
   if (["title", "text", "clock", "chat", "alerts"].includes(m.type)) {
     field("fontSize", "文字サイズ", "number", { min: 8, max: 500 });
-    field("color", "文字色");
+    colorField("color", "文字色");
   }
   if (m.type !== "vtuber")
-    field("background", "背景色（transparentで透明）", "text", { wide: true });
+    colorField("background", "背景色", true);
   if (m.type === "clock") {
     field("timezone", "タイムゾーン", "text", { wide: true });
     field("seconds", "秒を表示", "checkbox");
@@ -194,9 +194,43 @@ function properties() {
         ["cover", "枠を埋める（切り抜き）"],
       ],
     });
+    uploadField("src", "自分の画像・素材をアップロード（PNG/JPEG/GIF/WebP、10MBまで）");
+  }
+  if (m.type !== "vtuber") {
+    const head = document.createElement("h3");
+    head.className = "wide";
+    head.textContent = "装飾画像（自作の枠・背景素材）";
+    $("properties").append(head);
+    uploadField("frameSrc", m.frameSrc ? "装飾画像を差し替える" : "装飾画像をアップロード");
+    if (m.frameSrc) {
+      field("frameLayer", "重ね方", "select", {
+        choices: [
+          ["front", "前面（フレーム）"],
+          ["back", "背面（背景）"],
+        ],
+      });
+      field("inset", "内側の余白(px)", "number", { min: 0, max: 1000 });
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "wide";
+      remove.textContent = "装飾画像を外す";
+      remove.onclick = () => mutate((x) => {
+        delete x.frameSrc;
+        delete x.frameLayer;
+        delete x.inset;
+      });
+      $("properties").append(remove);
+    }
+    const hint = document.createElement("p");
+    hint.className = "muted wide";
+    hint.textContent = "チャンネル独自の装飾が入ったコメント欄の枠などを、この枠いっぱいに重ねます。前面なら中央が透明なフレーム素材、背面なら背景素材に向いています。";
+    $("properties").append(hint);
+  }
+
+  function uploadField(key, text) {
     const label = document.createElement("label");
     label.className = "wide";
-    label.textContent = "画像をアップロード（10MBまで）";
+    label.textContent = text;
     const input = document.createElement("input");
     input.type = "file";
     input.accept = "image/png,image/jpeg,image/gif,image/webp";
@@ -207,18 +241,15 @@ function properties() {
       if (!file) return;
       input.disabled = true;
       try {
-        if (file.size > 10 * 1024 * 1024)
-          throw new Error("画像は10MB以下にしてください");
-        const form = new FormData();
-        form.append("image", file);
-        const { url } = await request("/api/images", {
-          method: "POST",
-          body: form,
-        });
+        const url = await uploadImage(file);
         const target = scene.modules.find((x) => x.id === m.id);
         if (target) {
           checkpoint();
-          target.src = url;
+          target[key] = url;
+          if (key === "frameSrc") {
+            target.frameLayer ||= "front";
+            target.inset ??= 0;
+          }
           changed();
           render();
           properties();
@@ -231,7 +262,116 @@ function properties() {
       }
     };
   }
+
+  // Colour picker with a few swatches; background colours can also be transparent.
+  function colorField(key, text, allowTransparent) {
+    const wrapper = document.createElement("div");
+    wrapper.className = "color-field" + (allowTransparent ? " wide" : "");
+    const title = document.createElement("span");
+    title.textContent = text;
+    const row = document.createElement("div");
+    row.className = "color-row";
+    const picker = document.createElement("input");
+    picker.type = "color";
+    picker.id = `prop-${key}`;
+    picker.setAttribute("aria-label", text);
+    const isTransparent = m[key] === "transparent";
+    picker.value = isTransparent ? "#000000" : m[key];
+    picker.disabled = isTransparent;
+    picker.onchange = () => apply(key, picker.value);
+    row.append(picker);
+    for (const c of ["#ffffff", "#000000", "#18273d", "#a2f4dd", "#ffd54a", "#ff6b81", "#7fb2ff", "#e8833a"]) {
+      const sw = document.createElement("button");
+      sw.type = "button";
+      sw.className = "swatch";
+      sw.style.background = c;
+      sw.title = c;
+      sw.setAttribute("aria-label", `${text}を${c}にする`);
+      sw.onclick = () => apply(key, c);
+      row.append(sw);
+    }
+    if (allowTransparent) {
+      const t = document.createElement("label");
+      t.className = "inline";
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.checked = isTransparent;
+      box.onchange = () => apply(key, box.checked ? "transparent" : picker.value);
+      t.append(box, "透明");
+      row.append(t);
+    }
+    wrapper.append(title, row);
+    $("properties").append(wrapper);
+  }
 }
+async function uploadImage(file) {
+  if (file.size > 10 * 1024 * 1024) throw new Error("画像は10MB以下にしてください");
+  const form = new FormData();
+  form.append("image", file);
+  return (await request("/api/images", { method: "POST", body: form })).url;
+}
+// Commit one property change through validation and undo history.
+function apply(key, value) {
+  const next = structuredClone(scene);
+  const item = next.modules.find((x) => x.id === selected);
+  if (!item) return;
+  item[key] = value;
+  try {
+    SceneSchema.validate(next);
+    checkpoint();
+    scene = next;
+    changed();
+    render();
+    properties();
+    status("未保存の変更があります");
+  } catch (e) {
+    status(e.message, true);
+    properties();
+  }
+}
+// Drop image files onto the canvas to add them as image modules.
+$("viewport").addEventListener("dragover", (e) => {
+  if (ready && [...e.dataTransfer.types].includes("Files")) {
+    e.preventDefault();
+    $("viewport").classList.add("dropping");
+  }
+});
+$("viewport").addEventListener("dragleave", () => $("viewport").classList.remove("dropping"));
+$("viewport").addEventListener("drop", async (e) => {
+  $("viewport").classList.remove("dropping");
+  const files = [...(e.dataTransfer?.files || [])].filter((f) => f.type.startsWith("image/"));
+  if (!ready || !files.length) return;
+  e.preventDefault();
+  const rect = $("stage").getBoundingClientRect();
+  let x = Math.round((e.clientX - rect.left) / scale);
+  let y = Math.round((e.clientY - rect.top) / scale);
+  for (const file of files) {
+    if (scene.modules.length >= 100) return status("モジュールは100個までです", true);
+    try {
+      status(`${file.name} をアップロード中…`);
+      const url = await uploadImage(file);
+      const size = await new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => resolve([img.naturalWidth, img.naturalHeight]);
+        img.onerror = () => resolve([400, 300]);
+        img.src = url;
+      });
+      const fitScale = Math.min(1, (scene.width * 0.5) / size[0], (scene.height * 0.5) / size[1]);
+      checkpoint();
+      const m = { ...SceneSchema.create("image"), name: file.name.replace(/\.[^.]+$/, "").slice(0, 80) || "画像", src: url, x, y, width: Math.max(10, Math.round(size[0] * fitScale)), height: Math.max(10, Math.round(size[1] * fitScale)) };
+      scene.modules.push(m);
+      selected = m.id;
+      x += 30;
+      y += 30;
+      changed();
+      render();
+      properties();
+      status("素材を追加しました。保存して配信に反映してください");
+    } catch (err) {
+      status(err.message, true);
+    }
+  }
+});
 for (const [type, label] of Object.entries(labels)) {
   const b = document.createElement("button");
   b.textContent = label;
