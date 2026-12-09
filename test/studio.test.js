@@ -298,3 +298,20 @@ test("decoration images accept uploads/https and validate layer and inset", () =
     assert.throws(() => validate(t), `${k}=${v}`);
   }
 });
+
+test("an https contact is rendered as an inquiry form link", async () => {
+  const dir3 = fs.mkdtempSync(path.join(os.tmpdir(), "streaming-screen-contact-"));
+  const svc3 = createApp({ DATA_DIR: dir3, OPERATOR_CONTACT: "https://forms.gle/abc123", OPERATOR_NAME: "<b>運営</b>" });
+  const srv = await new Promise((resolve) => {
+    const s = svc3.app.listen(0, "127.0.0.1", () => resolve(s));
+  });
+  try {
+    const html = await (await fetch(`http://127.0.0.1:${srv.address().port}/privacy`)).text();
+    assert.match(html, /<a href="https:\/\/forms\.gle\/abc123"[^>]*>お問い合わせフォーム<\/a>/);
+    assert.match(html, /&lt;b&gt;運営&lt;\/b&gt;/);
+  } finally {
+    svc3.close();
+    await new Promise((resolve) => srv.close(resolve));
+    fs.rmSync(dir3, { recursive: true, force: true });
+  }
+});

@@ -111,7 +111,7 @@ function createApp(env = process.env) {
   const pagesDir = path.join(__dirname, "pages");
   const fill = (html) =>
     html
-      .replaceAll("{{CONTACT}}", escapeHtml(config.contact || "（運営者の連絡先を設定してください）"))
+      .replaceAll("{{CONTACT}}", contactHtml(config.contact))
       .replaceAll("{{OPERATOR}}", escapeHtml(config.operator || "Streaming Screen 運営者"))
       .replaceAll("{{INVITE_ONLY}}", config.allowedEmails.length ? "" : "hidden")
       // <!--YT-->…<!--/YT--> blocks only appear when YouTube features are on.
@@ -135,6 +135,14 @@ function createApp(env = process.env) {
       db.close();
     },
   };
+}
+
+// A https URL (e.g. an inquiry form) becomes a link; anything else is shown as text.
+function contactHtml(contact) {
+  if (!contact) return "（運営者の連絡先を設定してください）";
+  if (/^https:\/\/[^\s"'<>]+$/.test(contact))
+    return `<a href="${escapeHtml(contact)}" target="_blank" rel="noopener">お問い合わせフォーム</a>`;
+  return escapeHtml(contact);
 }
 
 function escapeHtml(s) {
