@@ -14,7 +14,7 @@ module.exports = function mountStudio(app, { db, hub, requireUser, dataDir, feat
   fs.mkdirSync(imageRoot, { recursive: true });
   const userImageDir = (uid) => path.join(imageRoot, String(Number(uid)));
 
-  for (const file of ["schema.js", "render.js", "editor.js", "obs.js", "editor.css", "overlay.js", "templates.js"]) {
+  for (const file of ["schema.js", "render.js", "colorpicker.js", "editor.js", "obs.js", "editor.css", "overlay.js", "templates.js"]) {
     app.get(`/studio-assets/${file}`, (_, res) => res.sendFile(path.join(__dirname, file)));
   }
   const imageHeaders = { immutable: true, maxAge: "1y", setHeaders: (res) => res.setHeader("X-Content-Type-Options", "nosniff") };

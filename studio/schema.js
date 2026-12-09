@@ -38,7 +38,7 @@
         if (typeof m[key] !== "string" || m[key].length > 4000)
           throw new Error(`${key}が不正です`);
       for (const key of ["color", "background"])
-        if (!/^(#[0-9a-f]{6}|transparent)$/i.test(m[key]))
+        if (!/^(#[0-9a-f]{6}([0-9a-f]{2})?|transparent)$/i.test(m[key]))
           throw new Error("色が不正です");
       if (
         !["contain", "cover"].includes(m.fit) ||

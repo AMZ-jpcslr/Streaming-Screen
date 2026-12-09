@@ -263,44 +263,64 @@ function properties() {
     };
   }
 
-  // Colour picker with a few swatches; background colours can also be transparent.
+  // Paint-app style colour picker (studio/colorpicker.js). Changes preview live and
+  // become one undo step when the picker closes.
   function colorField(key, text, allowTransparent) {
     const wrapper = document.createElement("div");
-    wrapper.className = "color-field" + (allowTransparent ? " wide" : "");
+    wrapper.className = "color-field";
     const title = document.createElement("span");
     title.textContent = text;
-    const row = document.createElement("div");
-    row.className = "color-row";
-    const picker = document.createElement("input");
-    picker.type = "color";
-    picker.id = `prop-${key}`;
-    picker.setAttribute("aria-label", text);
-    const isTransparent = m[key] === "transparent";
-    picker.value = isTransparent ? "#000000" : m[key];
-    picker.disabled = isTransparent;
-    picker.onchange = () => apply(key, picker.value);
-    row.append(picker);
-    for (const c of ["#ffffff", "#000000", "#18273d", "#a2f4dd", "#ffd54a", "#ff6b81", "#7fb2ff", "#e8833a"]) {
-      const sw = document.createElement("button");
-      sw.type = "button";
-      sw.className = "swatch";
-      sw.style.background = c;
-      sw.title = c;
-      sw.setAttribute("aria-label", `${text}を${c}にする`);
-      sw.onclick = () => apply(key, c);
-      row.append(sw);
-    }
-    if (allowTransparent) {
-      const t = document.createElement("label");
-      t.className = "inline";
-      const box = document.createElement("input");
-      box.type = "checkbox";
-      box.checked = isTransparent;
-      box.onchange = () => apply(key, box.checked ? "transparent" : picker.value);
-      t.append(box, "透明");
-      row.append(t);
-    }
-    wrapper.append(title, row);
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "color-button";
+    button.id = `prop-${key}`;
+    button.setAttribute("aria-label", `${text}を選ぶ`);
+    const chip = document.createElement("span");
+    chip.className = "color-chip";
+    const code = document.createElement("span");
+    const show = (value) => {
+      chip.style.setProperty("--c", value);
+      code.textContent = value === "transparent" ? "透明" : value;
+    };
+    show(m[key]);
+    button.append(chip, code);
+    const id = m.id;
+    button.onclick = () => {
+      if (ColorPicker.isOpen()) return ColorPicker.close(true);
+      const before = snapshot();
+      const original = m[key];
+      const set = (value) => {
+        const item = scene.modules.find((x) => x.id === id);
+        if (item) item[key] = value;
+        return item;
+      };
+      ColorPicker.open(button, {
+        value: original,
+        label: text,
+        allowTransparent,
+        onInput(value) {
+          if (!set(value)) return;
+          show(value);
+          render();
+        },
+        onCommit(value) {
+          if (!set(value)) return;
+          history.push(before);
+          if (history.length > 80) history.shift();
+          future = [];
+          changed();
+          render();
+          properties();
+          status("未保存の変更があります");
+        },
+        onCancel() {
+          if (!set(original)) return;
+          render();
+          properties();
+        },
+      });
+    };
+    wrapper.append(title, button);
     $("properties").append(wrapper);
   }
 }
@@ -550,7 +570,7 @@ function endDrag() {
 $("stage").onpointerup = endDrag;
 $("stage").onpointercancel = endDrag;
 document.addEventListener("keydown", (e) => {
-  if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || !ready) return;
+  if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || !ready || ColorPicker.isOpen()) return;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
     e.preventDefault();
     e.shiftKey ? travel(future, history) : travel(history, future);
