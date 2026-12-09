@@ -2,7 +2,7 @@
   "name": "streaming-screen",
   "private": true,
   "version": "0.1.0",
-  "description": "Modular OBS overlay editor with image, clock, title and VTube Studio capture placement",
+  "description": "Web service for building YouTube live overlays in the browser and using them as OBS browser sources",
   "main": "server.js",
   "type": "commonjs",
   "engines": {
@@ -10,8 +10,10 @@
   },
   "scripts": {
     "start": "node server.js",
+    "dev": "DEV_LOGIN=1 node server.js",
+    "legacy": "node legacy/server.js",
     "test": "node --test test/*.test.js",
-    "check": "node --check server.js && node --check studio/editor.js && node --check studio/obs.js && node --check studio/render.js && node --check studio/routes.js && node --check studio/schema.js"
+    "check": "node --check server.js && node --check app.js && for f in lib/*.js studio/*.js; do node --check $f || exit 1; done"
   },
   "dependencies": {
     "cookie-session": "^2.1.0",

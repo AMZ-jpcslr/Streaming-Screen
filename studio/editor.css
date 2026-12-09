@@ -281,3 +281,62 @@ a:focus-visible {
 .selected .resize-handle {
   display: block;
 }
+label.inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0;
+}
+label.inline input {
+  width: auto;
+}
+button.danger {
+  border-color: #ff8484;
+  color: #ffb0b0;
+}
+button.link {
+  background: none;
+  border: none;
+  color: #8f9cac;
+  text-decoration: underline;
+  padding: 0;
+}
+dialog#templates {
+  background: #141a24;
+  color: inherit;
+  border: 1px solid #27303d;
+  border-radius: 12px;
+  max-width: 860px;
+  width: calc(100% - 32px);
+}
+dialog#templates::backdrop {
+  background: rgba(0, 0, 0, 0.6);
+}
+.template-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+  margin: 12px 0;
+}
+.template-grid button {
+  text-align: left;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  height: auto;
+}
+.template-grid .thumb {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 6px;
+  background: repeating-conic-gradient(#202836 0 25%, #1a212c 0 50%) 0 0 / 16px 16px;
+}
+.template-grid .thumb > div {
+  transform-origin: 0 0;
+}
+[hidden] {
+  display: none !important;
+}

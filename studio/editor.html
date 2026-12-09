@@ -10,8 +10,9 @@
     <header>
       <div><strong>STREAMING SCREEN</strong><span> / LAYOUT STUDIO</span></div>
       <nav>
-        <a href="/control">YouTube管理</a
-        ><a href="/overlay" target="_blank">配信画面 ↗</a
+        <span id="me" class="muted"></span
+        ><a id="open-overlay" href="#" target="_blank" rel="noopener">配信画面 ↗</a
+        ><button id="logout">ログアウト</button
         ><button id="save" class="primary">保存して配信に反映</button>
       </nav>
     </header>
@@ -53,17 +54,38 @@
         </div>
         <div id="viewport"><div id="stage"></div></div>
         <p class="muted">
-          背景のチェック柄とVTube
-          Studioの枠は配信に映りません。変更は保存後に反映されます。
+          背景のチェック柄、VTube
+          Studioの枠、コメント欄・通知の見本は配信に映りません。保存すると開いているOBS画面にすぐ反映されます。
         </p>
         <div class="bottom">
           <section>
             <h2>OBS ブラウザソース</h2>
-            <input id="overlay-url" readonly aria-label="OBS URL" /><button
+            <input id="overlay-url" type="password" readonly aria-label="OBS URL" /><button
               id="copy"
             >
               URLをコピー
-            </button>
+            </button
+            ><button id="reveal">表示</button
+            ><button id="rotate">URLを作り直す</button>
+            <p class="muted">
+              このURLを知っている人は誰でもあなたの配信画面を表示できます。配信に映ったり漏れたりしたら「作り直す」を押してください（古いURLはすぐ使えなくなります）。
+            </p>
+          </section>
+          <section>
+            <h2>YouTube コメント・通知</h2>
+            <p id="yt-state" class="muted">確認中…</p>
+            <button id="yt-connect" hidden>YouTubeを連携</button
+            ><label class="inline" id="yt-toggle-wrap" hidden
+              ><input id="yt-toggle" type="checkbox" /> コメント取得をON</label
+            >
+            <div>
+              <button id="test-chat">テストコメントを送る</button
+              ><button id="test-toast">テスト通知を送る</button>
+            </div>
+            <p class="muted">
+              OBSで配信画面を開いている間だけ、配信中のライブからコメントを取得します。テスト送信は配信していなくてもOBSで見た目を確認できます。
+            </p>
+            <button id="yt-disconnect" class="link" hidden>YouTube連携を解除</button>
           </section>
           <section>
             <h2>レイアウトのバックアップ</h2>
@@ -74,9 +96,15 @@
                 type="file"
                 accept="application/json,.json"
             /></label>
+            <button id="templates-open">テンプレートから作る</button>
+          </section>
+          <section>
+            <h2>アカウント</h2>
             <p class="muted">
-              アップロード画像は別途 data フォルダも保管してください。
+              <a href="/privacy" target="_blank">プライバシーポリシー</a> ·
+              <a href="/terms" target="_blank">利用規約</a>
             </p>
+            <button id="delete-account" class="danger">アカウントとデータを削除</button>
           </section>
         </div>
         <p id="status" role="status" aria-live="polite">読み込み中…</p>
@@ -105,13 +133,19 @@
           ><button id="obs-apply">選択ソースに配置を反映</button>
           <p class="muted">
             OBS「ツール →
-            WebSocketサーバー設定」を有効にしてください。ローカルの /studio
-            から操作します。
+            WebSocketサーバー設定」を有効にし、OBSを起動しているPCのブラウザで操作してください。ブラウザがローカルネットワークへのアクセス許可を求めたら「許可」を選びます。パスワードはこのブラウザ内だけで使われ、サーバーには送信されません。
           </p>
         </section>
       </aside>
     </main>
+    <dialog id="templates">
+      <h2>テンプレートから始める</h2>
+      <p class="muted">選んだあとも自由に編集できます。現在のレイアウトは置き換わります（保存するまで配信には反映されません）。</p>
+      <div id="template-list" class="template-grid"></div>
+      <form method="dialog"><button>閉じる</button></form>
+    </dialog>
     <script src="/studio-assets/schema.js"></script>
+    <script src="/studio-assets/templates.js"></script>
     <script src="/studio-assets/render.js"></script>
     <script src="/studio-assets/obs.js"></script>
     <script src="/studio-assets/editor.js"></script>

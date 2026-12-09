@@ -1,4 +1,4 @@
-// Optional real-browser smoke test. Requires Playwright and Microsoft Edge.
+// Optional real-browser smoke test. Requires Playwright (set BROWSER_CHANNEL=msedge to use Edge).
 // Runs its own server and uses an isolated temporary data directory.
 const { chromium } = require("playwright");
 const { spawn } = require("node:child_process");
@@ -16,8 +16,8 @@ const server = spawn(process.execPath, ["server.js"], {
     PORT: String(port),
     HOST: "127.0.0.1",
     DATA_DIR: dir,
-    CONTROL_USER: "",
-    CONTROL_PASS: "",
+    DEV_LOGIN: "1",
+    NODE_ENV: "development",
   },
   stdio: "pipe",
 });
@@ -39,7 +39,7 @@ let browser, page;
       if (code) reject(new Error(`Server exit ${code}`));
     });
   });
-  browser = await chromium.launch({ headless: true, channel: "msedge" });
+  browser = await chromium.launch({ headless: true, ...(process.env.BROWSER_CHANNEL ? { channel: process.env.BROWSER_CHANNEL } : {}) });
   page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -86,8 +86,10 @@ let browser, page;
       }),
     );
   });
-  await page.goto(base + "/studio");
-  await page.locator("#add button").first().waitFor();
+  await page.goto(base + "/auth/dev?name=smoke");
+  await page.locator("#templates[open]").waitFor();
+  await page.locator("#templates form button").click();
+  await page.locator("#add button:not([disabled])").first().waitFor();
   await page.getByRole("button", { name: "T 表題", exact: true }).click();
   await page.locator("#prop-text").fill("配信テスト <script>alert(1)</script>");
   await page.locator("#prop-text").press("Tab");
@@ -119,7 +121,7 @@ let browser, page;
     .locator("#properties input[type=file]")
     .setInputFiles({ name: "sample.png", mimeType: "image/png", buffer: png });
   await page.waitForFunction(() =>
-    document.querySelector("#prop-src")?.value.includes("/uploads/images/"),
+    document.querySelector("#prop-src")?.value.includes("/uploads/u/"),
   );
   await page
     .getByRole("button", { name: "◇ VTube Studio", exact: true })
@@ -131,7 +133,7 @@ let browser, page;
     document.querySelector("#status").textContent.startsWith("保存しました"),
   );
   const overlay = await browser.newPage();
-  await overlay.goto(base + "/overlay");
+  await overlay.goto(await page.locator("#overlay-url").inputValue());
   await overlay.locator(".title").waitFor();
   assert.equal(await overlay.locator(".vtuber").count(), 0);
   assert.equal(await overlay.locator(".clock").count(), 1);
@@ -185,7 +187,7 @@ let browser, page;
   });
   assert.deepEqual(errors, []);
   console.log(
-    "PASS: edit, drag, undo/redo, upload, save/reload, overlay sync, safe text, OBS v5 placement, responsive layout",
+    "PASS: login, edit, drag, undo/redo, upload, save/reload, overlay sync (SSE), safe text, OBS v5 placement, responsive layout",
   );
 })()
   .catch(async (e) => {

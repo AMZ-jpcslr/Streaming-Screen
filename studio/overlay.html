@@ -2,6 +2,7 @@
 <html lang="ja">
   <head>
     <meta charset="utf-8" />
+    <meta name="robots" content="noindex" />
     <title>Streaming Screen — OBS</title>
     <style>
       html,
@@ -9,7 +10,7 @@
         margin: 0;
         background: transparent;
         overflow: hidden;
-        font-family: Arial, "Yu Gothic", sans-serif;
+        font-family: Arial, "Yu Gothic", "Noto Sans JP", sans-serif;
       }
       #stage {
         position: relative;
@@ -17,38 +18,23 @@
       .title {
         font-weight: 700;
       }
+      #notice {
+        position: fixed;
+        left: 16px;
+        top: 16px;
+        padding: 10px 14px;
+        border-radius: 8px;
+        background: rgba(160, 30, 30, 0.85);
+        color: #fff;
+        font-size: 18px;
+      }
     </style>
   </head>
   <body>
     <div id="stage"></div>
+    <div id="notice" hidden></div>
     <script src="/studio-assets/schema.js"></script>
     <script src="/studio-assets/render.js"></script>
-    <script>
-      let scene = { modules: [] },
-        previous = "";
-      async function refresh() {
-        try {
-          const r = await fetch("/api/scene", { cache: "no-store" });
-          if (!r.ok) throw new Error(r.status);
-          const next = await r.json();
-          SceneSchema.validate(next);
-          const value = JSON.stringify(next);
-          if (value !== previous) {
-            scene = next;
-            SceneRenderer.render(document.getElementById("stage"), scene);
-            previous = value;
-          }
-        } catch (e) {
-          console.warn("レイアウト再取得待ち", e);
-        } finally {
-          setTimeout(refresh, 1500);
-        }
-      }
-      refresh();
-      setInterval(
-        () => SceneRenderer.tick(document.getElementById("stage"), scene),
-        1000,
-      );
-    </script>
+    <script src="/studio-assets/overlay.js"></script>
   </body>
 </html>

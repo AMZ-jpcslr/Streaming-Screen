@@ -14,6 +14,8 @@ const labels = {
   image: "▧  画像",
   panel: "▣  パネル",
   vtuber: "◇  VTube Studio",
+  chat: "☰  コメント欄",
+  alerts: "★  スパチャ通知",
 };
 function status(message, error = false) {
   $("status").textContent = message;
@@ -111,7 +113,9 @@ function properties() {
         type === "checkbox"
           ? el.checked
           : type === "number"
-            ? Number(el.value)
+            ? key === "maxItems"
+              ? Math.round(Number(el.value))
+              : Number(el.value)
             : el.value;
       try {
         if (type === "number" && el.value === "")
@@ -140,7 +144,9 @@ function properties() {
   field("opacity", "不透明度", "number", { min: 0, max: 1, step: 0.05 });
   if (["title", "text"].includes(m.type))
     field("text", "表示テキスト", "textarea", { wide: true });
-  if (["title", "text", "clock"].includes(m.type)) {
+  if (m.type === "chat")
+    field("maxItems", "表示する件数", "number", { min: 1, max: 30 });
+  if (["title", "text", "clock", "chat", "alerts"].includes(m.type)) {
     field("fontSize", "文字サイズ", "number", { min: 8, max: 500 });
     field("color", "文字色");
   }
@@ -222,7 +228,7 @@ $("save").onclick = async () => {
   $("save").disabled = true;
   try {
     SceneSchema.validate(scene);
-    await request("/api/scene", {
+    const r = await request("/api/scene", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: value,
@@ -231,7 +237,11 @@ $("save").onclick = async () => {
       dirty = false;
       $("save").textContent = "保存して配信に反映";
     }
-    status("保存しました。OBSには約2秒以内に反映されます");
+    status(
+      r.overlays
+        ? `保存しました。開いているOBS画面（${r.overlays}）に反映しました`
+        : "保存しました。OBSでURLを開くと表示されます",
+    );
   } catch (e) {
     status(e.message, true);
   } finally {
@@ -394,12 +404,32 @@ document.addEventListener("keydown", (e) => {
     });
   }
 });
-$("overlay-url").value = location.origin + "/overlay";
+function setOverlayPath(p) {
+  $("overlay-url").value = location.origin + p;
+  $("open-overlay").href = p;
+}
+$("reveal").onclick = () => {
+  const hidden = $("overlay-url").type === "password";
+  $("overlay-url").type = hidden ? "text" : "password";
+  $("reveal").textContent = hidden ? "隠す" : "表示";
+};
+$("rotate").onclick = async () => {
+  if (!confirm("OBS用URLを作り直します。今のURLはすぐに使えなくなり、OBSのブラウザソースに新しいURLを貼り直す必要があります。続けますか？")) return;
+  try {
+    const { overlayPath } = await request("/api/overlay-key/rotate", { method: "POST" });
+    setOverlayPath(overlayPath);
+    status("新しいOBS用URLを発行しました。OBSに貼り直してください");
+  } catch (e) {
+    status(e.message, true);
+  }
+};
 $("copy").onclick = async () => {
   try {
     await navigator.clipboard.writeText($("overlay-url").value);
+    // Keep the key off screen while streaming the editor.
     status("OBS用URLをコピーしました");
   } catch {
+    $("overlay-url").type = "text";
     $("overlay-url").select();
     status("URLを選択しました。Ctrl+Cでコピーできます");
   }
@@ -510,7 +540,12 @@ $("obs-apply").onclick = async () => {
 $("save").disabled = true;
 request("/api/scene")
   .then((value) => {
-    scene = SceneSchema.validate(value);
+    scene = SceneSchema.validate(value.scene);
+    setOverlayPath(value.overlayPath);
+    if (value.isNew && !sessionStorage.getItem("ss-templates-shown")) {
+      sessionStorage.setItem("ss-templates-shown", "1");
+      openTemplates();
+    }
     ready = true;
     $("save").disabled = false;
     $("add")
@@ -525,3 +560,148 @@ request("/api/scene")
       true,
     ),
   );
+
+// ---- Templates ----
+function openTemplates() {
+  const list = $("template-list");
+  list.replaceChildren();
+  for (const t of SceneTemplates) {
+    const b = document.createElement("button");
+    const thumb = document.createElement("div");
+    thumb.className = "thumb";
+    const inner = document.createElement("div");
+    thumb.append(inner);
+    const sample = t.build();
+    SceneRenderer.render(inner, sample, true);
+    inner.querySelectorAll(".resize-handle").forEach((h) => h.remove());
+    const title = document.createElement("strong");
+    title.textContent = t.name;
+    const desc = document.createElement("span");
+    desc.className = "muted";
+    desc.textContent = t.description;
+    b.append(thumb, title, desc);
+    b.onclick = () => {
+      checkpoint();
+      scene = t.build();
+      selected = null;
+      changed();
+      render();
+      properties();
+      $("templates").close();
+      status(`テンプレート「${t.name}」を読み込みました。編集して保存してください`);
+    };
+    list.append(b);
+    requestAnimationFrame(() => {
+      inner.style.transform = `scale(${thumb.clientWidth / sample.width})`;
+    });
+  }
+  $("templates").showModal();
+}
+$("templates-open").onclick = () => ready && openTemplates();
+
+// ---- Account & YouTube ----
+async function loadMe() {
+  try {
+    const me = await request("/api/me");
+    $("me").textContent = me.name;
+    const yt = me.youtube;
+    $("yt-connect").hidden = yt.connected;
+    $("yt-disconnect").hidden = !yt.connected;
+    $("yt-toggle-wrap").hidden = !yt.connected;
+    $("yt-toggle").checked = yt.enabled;
+    $("yt-state").textContent = yt.connected
+      ? `連携中：${yt.channelTitle || "YouTubeチャンネル"}`
+      : "未連携です。コメント欄・スパチャ通知を使うにはYouTubeを連携してください（読み取り専用）";
+    if (yt.connected && yt.enabled) pollYoutubeStatus();
+  } catch (e) {
+    status(e.message, true);
+  }
+}
+let ytTimer;
+async function pollYoutubeStatus() {
+  clearTimeout(ytTimer);
+  if (!$("yt-toggle").checked) return;
+  try {
+    const s = await request("/api/youtube/status");
+    $("yt-state").textContent = s.running
+      ? s.message
+      : s.overlays
+        ? "準備中…"
+        : "OBSで配信画面を開くとコメント取得を開始します";
+    $("yt-state").classList.toggle("error", s.level === "error");
+  } catch {}
+  ytTimer = setTimeout(pollYoutubeStatus, 8000);
+}
+$("yt-connect").onclick = () => {
+  if (dirty && !confirm("未保存の変更があります。保存せずにYouTube連携へ進みますか？")) return;
+  dirty = false;
+  location.href = "/auth/youtube";
+};
+$("yt-toggle").onchange = async () => {
+  try {
+    await request("/api/youtube/enabled", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ enabled: $("yt-toggle").checked }),
+    });
+    loadMe();
+  } catch (e) {
+    $("yt-toggle").checked = !$("yt-toggle").checked;
+    status(e.message, true);
+  }
+};
+$("yt-disconnect").onclick = async () => {
+  if (!confirm("YouTube連携を解除しますか？コメント取得は停止します。")) return;
+  await request("/api/youtube/disconnect", { method: "POST" }).catch((e) => status(e.message, true));
+  loadMe();
+};
+for (const [id, kind] of [["test-chat", "chat"], ["test-toast", "toast"]])
+  $(id).onclick = async () => {
+    try {
+      const r = await request("/api/test-event", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kind }),
+      });
+      status(
+        r.overlays
+          ? "テストを送信しました。OBSの画面を確認してください（保存済みのレイアウトにコメント欄・通知モジュールが必要です）"
+          : "OBSの配信画面が開かれていません。URLをOBSのブラウザソースに設定してください",
+        !r.overlays,
+      );
+    } catch (e) {
+      status(e.message, true);
+    }
+  };
+$("logout").onclick = async () => {
+  if (dirty && !confirm("未保存の変更があります。ログアウトしますか？")) return;
+  dirty = false;
+  await fetch("/auth/logout", { method: "POST" });
+  location.href = "/";
+};
+$("delete-account").onclick = async () => {
+  const answer = prompt("アカウント、レイアウト、アップロード画像、YouTube連携をすべて削除します。元に戻せません。\n続けるには DELETE と入力してください");
+  if (answer !== "DELETE") return;
+  try {
+    await request("/api/account", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ confirm: "DELETE" }),
+    });
+    dirty = false;
+    location.href = "/?deleted=1";
+  } catch (e) {
+    status(e.message, true);
+  }
+};
+{
+  const p = new URLSearchParams(location.search).get("youtube");
+  const messages = {
+    connected: "YouTubeを連携しました。「コメント取得をON」にするとOBS表示中にコメントを取得します",
+    cancelled: "YouTube連携をキャンセルしました",
+    "missing-permission": "YouTubeの権限が付与されませんでした。もう一度連携し、許可にチェックを入れてください",
+  };
+  if (messages[p]) setTimeout(() => status(messages[p], p !== "connected"), 600);
+  if (p) window.history.replaceState(null, "", "/studio");
+}
+loadMe();
