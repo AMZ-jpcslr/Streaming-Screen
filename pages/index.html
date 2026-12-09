@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Streaming Screen — YouTube配信画面をブラウザで作るサービス</title>
+    <meta name="description" content="Streaming Screenは、YouTubeライブ用の配信画面（オーバーレイ）をブラウザで組み立て、OBSのブラウザソースとして使えるWebサービスです。" />
+    <link rel="stylesheet" href="/pages-assets/site.css" />
+  </head>
+  <body>
+    <header>
+      <div><strong>STREAMING SCREEN</strong></div>
+      <nav><a href="/studio">エディターを開く</a></nav>
+    </header>
+    <main>
+      <div id="message" class="notice" hidden></div>
+      <section class="hero">
+        <div>
+          <div class="eyebrow">OVERLAY STUDIO FOR YOUTUBE LIVE</div>
+          <h1>配信画面を、<br />ブラウザだけで自分らしく。</h1>
+          <p>
+            Streaming Screen は、中・小規模のYouTube配信者向けの配信画面エディターです。タイトル、時計、画像、コメント欄、スーパーチャット通知などのモジュールを並べて保存すると、専用URLをOBSのブラウザソースに貼るだけで配信に使えます。
+          </p>
+          <p>
+            <a class="button" href="/auth/google">Googleでログイン</a>
+          </p>
+          <p class="muted" {{INVITE_ONLY}}>現在は招待制で公開しています。登録済みのGoogleアカウントのみログインできます。</p>
+          <p class="muted">ログインすると<a href="/terms">利用規約</a>と<a href="/privacy">プライバシーポリシー</a>に同意したものとみなされます。</p>
+        </div>
+        <img src="/pages-assets/studio-editor.png" alt="Streaming Screenのエディター画面。左にモジュール一覧、中央に配信画面、右に設定欄" />
+      </section>
+      <section class="steps">
+        <div class="card">
+          <h3>1. 組み立てる</h3>
+          <p class="muted">テンプレートから始めるか、モジュールを追加してドラッグで配置。文字・色・サイズを調整します。</p>
+        </div>
+        <div class="card">
+          <h3>2. OBSに貼る</h3>
+          <p class="muted">あなた専用のURLをOBSのブラウザソースに設定。保存した変更はすぐ配信画面に反映されます。</p>
+        </div>
+        <div class="card">
+          <h3>3. YouTubeとつなぐ（任意）</h3>
+          <p class="muted">YouTubeアカウントを読み取り専用で連携すると、配信中のコメントやスーパーチャット・メンバー加入を画面に表示できます。</p>
+        </div>
+      </section>
+      <section class="card" style="margin-top: 32px">
+        <h3>Googleユーザーデータの扱い</h3>
+        <p class="muted">
+          ログインにはGoogleアカウントの氏名・メールアドレスのみを使います。YouTube連携（<code>youtube.readonly</code>）は、あなたの配信中ライブを見つけてコメントと支援イベントを配信画面に表示するためだけに使い、コメント内容は保存しません。詳しくは<a href="/privacy">プライバシーポリシー</a>をご覧ください。連携はいつでもエディターまたは<a href="https://myaccount.google.com/permissions">Googleアカウントの設定</a>から解除できます。
+        </p>
+      </section>
+    </main>
+    <footer>
+      <a href="/privacy">プライバシーポリシー</a><a href="/terms">利用規約</a><span>運営：{{OPERATOR}}（{{CONTACT}}）</span>
+    </footer>
+    <script>
+      const m = {
+        "invite-only": "このGoogleアカウントはまだ招待されていません。現在は招待制で公開しています。",
+        cancelled: "ログインをキャンセルしました。",
+        required: "続けるにはログインしてください。",
+      }[new URLSearchParams(location.search).get("login")] ||
+        (new URLSearchParams(location.search).has("deleted") ? "アカウントとすべてのデータを削除しました。ご利用ありがとうございました。" : "");
+      if (m) {
+        const el = document.getElementById("message");
+        el.textContent = m;
+        el.hidden = false;
+      }
+    </script>
+  </body>
+</html>

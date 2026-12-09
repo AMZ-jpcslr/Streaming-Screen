@@ -1,6 +1,6 @@
 (function (root) {
   "use strict";
-  const types = ["title", "text", "clock", "image", "panel", "vtuber"];
+  const types = ["title", "text", "clock", "image", "panel", "vtuber", "chat", "alerts"];
   const number = (v, min, max) =>
     typeof v === "number" && Number.isFinite(v) && v >= min && v <= max;
   function validate(scene) {
@@ -48,10 +48,12 @@
         typeof m.date !== "boolean"
       )
         throw new Error("表示設定が不正です");
+      if (m.maxItems !== undefined && !(Number.isInteger(m.maxItems) && m.maxItems >= 1 && m.maxItems <= 30))
+        throw new Error("表示件数は1〜30で指定してください");
       if (
         m.src &&
         !/^https?:\/\/[^\s]+$/i.test(m.src) &&
-        !/^\/uploads\/(?:images\/)?[\w.-]+(?:\?v=\d+)?$/.test(m.src)
+        !/^\/uploads\/(?:images\/|u\/\d+\/)?[\w.-]+(?:\?v=\d+)?$/.test(m.src)
       )
         throw new Error(
           "画像URLはhttp(s)またはアップロード画像を指定してください",
@@ -75,15 +77,17 @@
         image: "画像",
         panel: "背景パネル",
         vtuber: "VTube Studio",
+        chat: "コメント欄",
+        alerts: "スパチャ・メンバー通知",
       }[type],
       x: 80,
       y: 80,
-      width: type === "vtuber" ? 500 : 600,
-      height: type === "vtuber" ? 800 : 120,
-      fontSize: 48,
+      width: { vtuber: 500, chat: 520, alerts: 760 }[type] || 600,
+      height: { vtuber: 800, chat: 640, alerts: 180 }[type] || 120,
+      fontSize: type === "chat" ? 26 : type === "alerts" ? 32 : 48,
       opacity: 1,
       color: "#ffffff",
-      background: type === "panel" ? "#18273d" : "transparent",
+      background: { panel: "#18273d", alerts: "#1d2b4a" }[type] || "transparent",
       text:
         type === "title" ? "今日の配信タイトル" : "ご視聴ありがとうございます",
       src: "",
@@ -93,6 +97,7 @@
       locked: false,
       seconds: true,
       date: false,
+      ...(type === "chat" ? { maxItems: 8 } : {}),
     };
   }
   const api = { validate, create, types };

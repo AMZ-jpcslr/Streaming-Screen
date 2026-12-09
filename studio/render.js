@@ -53,6 +53,18 @@ globalThis.SceneRenderer = {
         value.className = "clock-value";
         value.textContent = this.clock(m);
         el.append(value);
+      } else if (m.type === "chat") {
+        const list = document.createElement("ol");
+        list.className = "chat-list";
+        Object.assign(list.style, { listStyle: "none", margin: 0, padding: "0.3em", display: "flex", flexDirection: "column", justifyContent: "flex-end", height: "100%", boxSizing: "border-box", gap: "0.25em" });
+        el.append(list);
+        if (editor) for (const evt of this.sampleChat) list.append(this.chatItem(evt));
+      } else if (m.type === "alerts") {
+        el.style.display = "flex";
+        el.style.alignItems = "center";
+        el.style.borderRadius = "0.4em";
+        if (editor) el.append(this.toastBody(this.sampleToast));
+        else el.style.visibility = "hidden";
       } else if (m.type === "vtuber")
         el.textContent = "VTube Studio\nOBS キャプチャ配置枠";
       else if (m.type !== "panel")
@@ -65,6 +77,70 @@ globalThis.SceneRenderer = {
         handle.setAttribute("aria-hidden", "true");
         el.append(handle);
       }
+    }
+  },
+  roleColors: { owner: "#ffd54a", mod: "#7fb2ff", member: "#3fd18b" },
+  sampleChat: [
+    { name: "視聴者A", text: "こんばんは！", role: "" },
+    { name: "メンバーB", text: "待ってました〜", role: "member" },
+    { name: "モデレーター", text: "今日もよろしくお願いします", role: "mod" },
+  ],
+  sampleToast: { title: "SUPER CHAT", name: "視聴者A", amount: "¥500", text: "いつも応援しています！" },
+  chatItem(evt) {
+    const li = document.createElement("li");
+    li.className = "chat-item";
+    const name = document.createElement("b");
+    name.textContent = evt.name + (evt.amount ? ` ${evt.amount}` : "");
+    name.style.color = this.roleColors[evt.role] || "inherit";
+    name.style.opacity = evt.role ? "1" : "0.75";
+    name.style.marginRight = "0.5em";
+    const text = document.createElement("span");
+    text.textContent = evt.text;
+    li.append(name, text);
+    li.style.textShadow = "0 1px 3px rgba(0,0,0,.8)";
+    return li;
+  },
+  toastBody(evt) {
+    const box = document.createElement("div");
+    box.style.padding = "0.4em 0.7em";
+    const head = document.createElement("div");
+    head.style.fontSize = "0.6em";
+    head.style.letterSpacing = "0.15em";
+    head.style.opacity = "0.8";
+    head.textContent = evt.title;
+    const who = document.createElement("div");
+    who.style.fontWeight = "700";
+    who.textContent = `${evt.name}${evt.amount ? "  " + evt.amount : ""}`;
+    box.append(head, who);
+    if (evt.text) {
+      const t = document.createElement("div");
+      t.style.fontSize = "0.75em";
+      t.textContent = evt.text;
+      box.append(t);
+    }
+    return box;
+  },
+  // Overlay only: append a live comment to every chat module.
+  pushChat(stage, scene, evt) {
+    for (const m of scene.modules) {
+      if (m.type !== "chat" || !m.visible) continue;
+      const list = stage.querySelector(`[data-id="${m.id}"] .chat-list`);
+      if (!list) continue;
+      list.append(this.chatItem(evt));
+      while (list.children.length > (m.maxItems || 8)) list.firstElementChild.remove();
+    }
+  },
+  // Overlay only: show an alert in every alerts module for evt.ms milliseconds.
+  showToast(stage, scene, evt) {
+    for (const m of scene.modules) {
+      if (m.type !== "alerts" || !m.visible) continue;
+      const el = stage.querySelector(`[data-id="${m.id}"]`);
+      if (!el) continue;
+      el.replaceChildren(this.toastBody(evt));
+      el.style.visibility = "visible";
+      el.animate?.([{ opacity: 0, transform: "translateY(20px)" }, { opacity: m.opacity, transform: "none" }], { duration: 300 });
+      clearTimeout(el._hide);
+      el._hide = setTimeout(() => (el.style.visibility = "hidden"), evt.ms || 8000);
     }
   },
   tick(stage, scene) {

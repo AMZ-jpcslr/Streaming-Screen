@@ -19,10 +19,9 @@ globalThis.OBSConnection = class {
       !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)
     )
       throw new Error("この連携はローカルOBSのWebSocket URLに対応しています");
-    if (location.protocol === "https:" && url.protocol === "ws:")
-      throw new Error(
-        "OBS連携は http://localhost:3000/studio から操作してください",
-      );
+    // ws://127.0.0.1 is allowed from https pages in Chrome/Edge/Firefox because
+    // loopback counts as a secure context. The browser may ask for permission
+    // to access devices on the local network; that prompt must be accepted.
     const hash = async (text) =>
       btoa(
         String.fromCharCode(
@@ -79,7 +78,7 @@ globalThis.OBSConnection = class {
         clearTimeout(timer);
         reject(
           new Error(
-            "OBSに接続できません。WebSocket設定とポートを確認してください",
+            "OBSに接続できません。OBSのWebSocketサーバー設定とポート、ブラウザの「ローカルネットワークへのアクセス」許可を確認してください",
           ),
         );
         this.close();
