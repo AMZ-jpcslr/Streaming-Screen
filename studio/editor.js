@@ -16,7 +16,20 @@ const labels = {
   vtuber: "◇  VTube Studio",
   chat: "☰  コメント欄",
   alerts: "★  スパチャ通知",
+  embed: "⧉  外部ウィジェット",
 };
+let features = { youtube: false };
+// With YouTube features off, starter templates use external widget frames instead.
+function adaptToFeatures(next) {
+  if (features.youtube) return next;
+  for (const m of next.modules)
+    if (m.type === "chat" || m.type === "alerts") {
+      const name = m.type === "chat" ? "コメント（外部ウィジェット）" : "通知（外部ウィジェット）";
+      Object.assign(m, { type: "embed", name, embedMode: "iframe", src: "", background: "transparent" });
+      delete m.maxItems;
+    }
+  return next;
+}
 function status(message, error = false) {
   $("status").textContent = message;
   $("status").classList.toggle("error", error);
@@ -82,7 +95,7 @@ function properties() {
   const m = current();
   $("properties").hidden = !m;
   $("empty").hidden = !!m;
-  $("obs-panel").hidden = m?.type !== "vtuber";
+  $("obs-panel").hidden = !["vtuber", "embed"].includes(m?.type);
   $("properties").replaceChildren();
   if (!m) return;
   function field(key, label, type = "text", options = {}) {
@@ -148,14 +161,29 @@ function properties() {
     field("maxItems", "表示する件数", "number", { min: 1, max: 30 });
   if (["title", "text", "clock", "chat", "alerts"].includes(m.type)) {
     field("fontSize", "文字サイズ", "number", { min: 8, max: 500 });
-    field("color", "文字色");
+    colorField("color", "文字色");
   }
   if (m.type !== "vtuber")
-    field("background", "背景色（transparentで透明）", "text", { wide: true });
+    colorField("background", "背景色", true);
   if (m.type === "clock") {
     field("timezone", "タイムゾーン", "text", { wide: true });
     field("seconds", "秒を表示", "checkbox");
     field("date", "日付を表示", "checkbox");
+  }
+  if (m.type === "embed") {
+    field("src", "ウィジェットURL（わんコメ、StreamElements など）", "text", { wide: true });
+    field("embedMode", "表示方法", "select", {
+      wide: true,
+      choices: [
+        ["iframe", "この配信画面の中に表示"],
+        ["guide", "枠だけ（OBSに別のブラウザソースとして追加）"],
+      ],
+    });
+    const help = document.createElement("p");
+    help.className = "muted wide";
+    help.textContent =
+      "コメントやスパチャ通知は、わんコメやStreamElementsなどの専用サービスで作ったOBS用URLを貼ると、この枠の位置とサイズで表示されます。ローカルで動くツールは http://localhost のURLも使えます。埋め込みを拒否するサービスで表示されない場合は「枠だけ」にして、OBSにそのURLのブラウザソースを追加し、下の「OBSのソースに配置を反映」で位置を合わせてください。";
+    $("properties").append(help);
   }
   if (m.type === "image") {
     field("src", "画像URL", "text", { wide: true });
@@ -166,9 +194,43 @@ function properties() {
         ["cover", "枠を埋める（切り抜き）"],
       ],
     });
+    uploadField("src", "自分の画像・素材をアップロード（PNG/JPEG/GIF/WebP、10MBまで）");
+  }
+  if (m.type !== "vtuber") {
+    const head = document.createElement("h3");
+    head.className = "wide";
+    head.textContent = "装飾画像（自作の枠・背景素材）";
+    $("properties").append(head);
+    uploadField("frameSrc", m.frameSrc ? "装飾画像を差し替える" : "装飾画像をアップロード");
+    if (m.frameSrc) {
+      field("frameLayer", "重ね方", "select", {
+        choices: [
+          ["front", "前面（フレーム）"],
+          ["back", "背面（背景）"],
+        ],
+      });
+      field("inset", "内側の余白(px)", "number", { min: 0, max: 1000 });
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "wide";
+      remove.textContent = "装飾画像を外す";
+      remove.onclick = () => mutate((x) => {
+        delete x.frameSrc;
+        delete x.frameLayer;
+        delete x.inset;
+      });
+      $("properties").append(remove);
+    }
+    const hint = document.createElement("p");
+    hint.className = "muted wide";
+    hint.textContent = "チャンネル独自の装飾が入ったコメント欄の枠などを、この枠いっぱいに重ねます。前面なら中央が透明なフレーム素材、背面なら背景素材に向いています。";
+    $("properties").append(hint);
+  }
+
+  function uploadField(key, text) {
     const label = document.createElement("label");
     label.className = "wide";
-    label.textContent = "画像をアップロード（10MBまで）";
+    label.textContent = text;
     const input = document.createElement("input");
     input.type = "file";
     input.accept = "image/png,image/jpeg,image/gif,image/webp";
@@ -179,18 +241,15 @@ function properties() {
       if (!file) return;
       input.disabled = true;
       try {
-        if (file.size > 10 * 1024 * 1024)
-          throw new Error("画像は10MB以下にしてください");
-        const form = new FormData();
-        form.append("image", file);
-        const { url } = await request("/api/images", {
-          method: "POST",
-          body: form,
-        });
+        const url = await uploadImage(file);
         const target = scene.modules.find((x) => x.id === m.id);
         if (target) {
           checkpoint();
-          target.src = url;
+          target[key] = url;
+          if (key === "frameSrc") {
+            target.frameLayer ||= "front";
+            target.inset ??= 0;
+          }
           changed();
           render();
           properties();
@@ -203,10 +262,141 @@ function properties() {
       }
     };
   }
+
+  // Paint-app style colour picker (studio/colorpicker.js). Changes preview live and
+  // become one undo step when the picker closes.
+  function colorField(key, text, allowTransparent) {
+    const wrapper = document.createElement("div");
+    wrapper.className = "color-field";
+    const title = document.createElement("span");
+    title.textContent = text;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "color-button";
+    button.id = `prop-${key}`;
+    button.setAttribute("aria-label", `${text}を選ぶ`);
+    const chip = document.createElement("span");
+    chip.className = "color-chip";
+    const code = document.createElement("span");
+    const show = (value) => {
+      chip.style.setProperty("--c", value);
+      code.textContent = value === "transparent" ? "透明" : value;
+    };
+    show(m[key]);
+    button.append(chip, code);
+    const id = m.id;
+    button.onclick = () => {
+      if (ColorPicker.isOpen()) return ColorPicker.close(true);
+      const before = snapshot();
+      const original = m[key];
+      const set = (value) => {
+        const item = scene.modules.find((x) => x.id === id);
+        if (item) item[key] = value;
+        return item;
+      };
+      ColorPicker.open(button, {
+        value: original,
+        label: text,
+        allowTransparent,
+        onInput(value) {
+          if (!set(value)) return;
+          show(value);
+          render();
+        },
+        onCommit(value) {
+          if (!set(value)) return;
+          history.push(before);
+          if (history.length > 80) history.shift();
+          future = [];
+          changed();
+          render();
+          properties();
+          status("未保存の変更があります");
+        },
+        onCancel() {
+          if (!set(original)) return;
+          render();
+          properties();
+        },
+      });
+    };
+    wrapper.append(title, button);
+    $("properties").append(wrapper);
+  }
 }
+async function uploadImage(file) {
+  if (file.size > 10 * 1024 * 1024) throw new Error("画像は10MB以下にしてください");
+  const form = new FormData();
+  form.append("image", file);
+  return (await request("/api/images", { method: "POST", body: form })).url;
+}
+// Commit one property change through validation and undo history.
+function apply(key, value) {
+  const next = structuredClone(scene);
+  const item = next.modules.find((x) => x.id === selected);
+  if (!item) return;
+  item[key] = value;
+  try {
+    SceneSchema.validate(next);
+    checkpoint();
+    scene = next;
+    changed();
+    render();
+    properties();
+    status("未保存の変更があります");
+  } catch (e) {
+    status(e.message, true);
+    properties();
+  }
+}
+// Drop image files onto the canvas to add them as image modules.
+$("viewport").addEventListener("dragover", (e) => {
+  if (ready && [...e.dataTransfer.types].includes("Files")) {
+    e.preventDefault();
+    $("viewport").classList.add("dropping");
+  }
+});
+$("viewport").addEventListener("dragleave", () => $("viewport").classList.remove("dropping"));
+$("viewport").addEventListener("drop", async (e) => {
+  $("viewport").classList.remove("dropping");
+  const files = [...(e.dataTransfer?.files || [])].filter((f) => f.type.startsWith("image/"));
+  if (!ready || !files.length) return;
+  e.preventDefault();
+  const rect = $("stage").getBoundingClientRect();
+  let x = Math.round((e.clientX - rect.left) / scale);
+  let y = Math.round((e.clientY - rect.top) / scale);
+  for (const file of files) {
+    if (scene.modules.length >= 100) return status("モジュールは100個までです", true);
+    try {
+      status(`${file.name} をアップロード中…`);
+      const url = await uploadImage(file);
+      const size = await new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => resolve([img.naturalWidth, img.naturalHeight]);
+        img.onerror = () => resolve([400, 300]);
+        img.src = url;
+      });
+      const fitScale = Math.min(1, (scene.width * 0.5) / size[0], (scene.height * 0.5) / size[1]);
+      checkpoint();
+      const m = { ...SceneSchema.create("image"), name: file.name.replace(/\.[^.]+$/, "").slice(0, 80) || "画像", src: url, x, y, width: Math.max(10, Math.round(size[0] * fitScale)), height: Math.max(10, Math.round(size[1] * fitScale)) };
+      scene.modules.push(m);
+      selected = m.id;
+      x += 30;
+      y += 30;
+      changed();
+      render();
+      properties();
+      status("素材を追加しました。保存して配信に反映してください");
+    } catch (err) {
+      status(err.message, true);
+    }
+  }
+});
 for (const [type, label] of Object.entries(labels)) {
   const b = document.createElement("button");
   b.textContent = label;
+  b.dataset.type = type;
+  b.hidden = type === "chat" || type === "alerts";
   b.disabled = true;
   b.onclick = () => {
     if (scene.modules.length >= 100)
@@ -380,7 +570,7 @@ function endDrag() {
 $("stage").onpointerup = endDrag;
 $("stage").onpointercancel = endDrag;
 document.addEventListener("keydown", (e) => {
-  if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || !ready) return;
+  if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || !ready || ColorPicker.isOpen()) return;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
     e.preventDefault();
     e.shiftKey ? travel(future, history) : travel(history, future);
@@ -503,7 +693,7 @@ $("obs-connect").onclick = async () => {
 };
 $("obs-apply").onclick = async () => {
   const m = current();
-  if (m?.type !== "vtuber") return;
+  if (!["vtuber", "embed"].includes(m?.type)) return;
   try {
     if (!obs || !$("obs-source").value)
       throw new Error("OBSへ接続してソースを選択してください");
@@ -538,8 +728,8 @@ $("obs-apply").onclick = async () => {
   }
 };
 $("save").disabled = true;
-request("/api/scene")
-  .then((value) => {
+Promise.all([request("/api/scene"), loadMe()])
+  .then(([value]) => {
     scene = SceneSchema.validate(value.scene);
     setOverlayPath(value.overlayPath);
     if (value.isNew && !sessionStorage.getItem("ss-templates-shown")) {
@@ -571,7 +761,7 @@ function openTemplates() {
     thumb.className = "thumb";
     const inner = document.createElement("div");
     thumb.append(inner);
-    const sample = t.build();
+    const sample = adaptToFeatures(t.build());
     SceneRenderer.render(inner, sample, true);
     inner.querySelectorAll(".resize-handle").forEach((h) => h.remove());
     const title = document.createElement("strong");
@@ -582,7 +772,7 @@ function openTemplates() {
     b.append(thumb, title, desc);
     b.onclick = () => {
       checkpoint();
-      scene = t.build();
+      scene = adaptToFeatures(t.build());
       selected = null;
       changed();
       render();
@@ -604,6 +794,11 @@ async function loadMe() {
   try {
     const me = await request("/api/me");
     $("me").textContent = me.name;
+    features = me.features || features;
+    $("yt-section").hidden = !features.youtube;
+    for (const b of $("add").querySelectorAll("button"))
+      if (["chat", "alerts"].includes(b.dataset.type)) b.hidden = !features.youtube;
+    if (!features.youtube) return;
     const yt = me.youtube;
     $("yt-connect").hidden = yt.connected;
     $("yt-disconnect").hidden = !yt.connected;
@@ -704,4 +899,4 @@ $("delete-account").onclick = async () => {
   if (messages[p]) setTimeout(() => status(messages[p], p !== "connected"), 600);
   if (p) window.history.replaceState(null, "", "/studio");
 }
-loadMe();
+

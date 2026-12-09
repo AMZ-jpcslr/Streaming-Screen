@@ -9,12 +9,12 @@ const { validate } = require("./schema");
 const MAX_IMAGES_PER_USER = 200;
 const KEY_RE = /^[\w-]{32}$/;
 
-module.exports = function mountStudio(app, { db, hub, requireUser, dataDir }) {
+module.exports = function mountStudio(app, { db, hub, requireUser, dataDir, features = { youtube: true } }) {
   const imageRoot = path.join(dataDir, "images");
   fs.mkdirSync(imageRoot, { recursive: true });
   const userImageDir = (uid) => path.join(imageRoot, String(Number(uid)));
 
-  for (const file of ["schema.js", "render.js", "editor.js", "obs.js", "editor.css", "overlay.js", "templates.js"]) {
+  for (const file of ["schema.js", "render.js", "colorpicker.js", "editor.js", "obs.js", "editor.css", "overlay.js", "templates.js"]) {
     app.get(`/studio-assets/${file}`, (_, res) => res.sendFile(path.join(__dirname, file)));
   }
   const imageHeaders = { immutable: true, maxAge: "1y", setHeaders: (res) => res.setHeader("X-Content-Type-Options", "nosniff") };
@@ -69,7 +69,7 @@ module.exports = function mountStudio(app, { db, hub, requireUser, dataDir }) {
   });
 
   // Lets streamers check how chat and alerts look in OBS without going live.
-  app.post("/api/test-event", requireUser, express.json(), (req, res) => {
+  if (features.youtube) app.post("/api/test-event", requireUser, express.json(), (req, res) => {
     const kind = req.body?.kind === "toast" ? "toast" : "chat";
     const samples = {
       chat: { kind: "chat", id: crypto.randomUUID(), name: "テスト視聴者", text: "こんばんは！配信楽しみにしてました", role: ["", "member", "mod"][Math.floor(Math.random() * 3)] },

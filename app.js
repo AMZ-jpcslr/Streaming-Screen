@@ -22,6 +22,9 @@ function loadConfig(env = process.env) {
     tokenKey: env.TOKEN_ENC_KEY || "",
     allowedEmails: String(env.ALLOWED_EMAILS || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean),
     devLogin: !production && env.DEV_LOGIN === "1",
+    // YouTube chat / Super Chat features need Google's sensitive-scope review,
+    // so they stay off until YOUTUBE_FEATURES=1.
+    youtubeFeatures: env.YOUTUBE_FEATURES === "1",
     ytPollMs: Number(env.YT_POLL_MS || 10000),
     ytDailyBudget: Number(env.YT_DAILY_UNIT_BUDGET || 9000),
     contact: env.OPERATOR_CONTACT || "",
@@ -86,6 +89,8 @@ function createApp(env = process.env) {
       studio?.removeUserImages(id);
     },
   });
+  if (config.youtubeFeatures) mountYoutube();
+  function mountYoutube() {
   poller = createYoutubePoller({ db, box, hub, oauthClient: auth.client, config, api: env.__ytApi || null });
 
   app.get("/api/youtube/status", auth.requireUser, (req, res) => {
@@ -98,16 +103,20 @@ function createApp(env = process.env) {
     poller.reconcile(req.user.id);
     res.json({ enabled: on });
   });
+  }
 
-  studio = mountStudio(app, { db, hub, requireUser: auth.requireUser, dataDir: config.dataDir });
+  studio = mountStudio(app, { db, hub, requireUser: auth.requireUser, dataDir: config.dataDir, features: { youtube: config.youtubeFeatures } });
 
   // Public pages (landing, privacy policy, terms). Operator details come from env.
   const pagesDir = path.join(__dirname, "pages");
   const fill = (html) =>
     html
-      .replaceAll("{{CONTACT}}", escapeHtml(config.contact || "（運営者の連絡先を設定してください）"))
+      .replaceAll("{{CONTACT}}", contactHtml(config.contact))
       .replaceAll("{{OPERATOR}}", escapeHtml(config.operator || "Streaming Screen 運営者"))
-      .replaceAll("{{INVITE_ONLY}}", config.allowedEmails.length ? "" : "hidden");
+      .replaceAll("{{INVITE_ONLY}}", config.allowedEmails.length ? "" : "hidden")
+      // <!--YT-->…<!--/YT--> blocks only appear when YouTube features are on.
+      .replace(/<!--YT-->([\s\S]*?)<!--\/YT-->/g, (_, inner) => (config.youtubeFeatures ? inner : ""))
+      .replace(/<!--NOYT-->([\s\S]*?)<!--\/NOYT-->/g, (_, inner) => (config.youtubeFeatures ? "" : inner));
   for (const [route, file] of [["/", "index.html"], ["/privacy", "privacy.html"], ["/terms", "terms.html"]]) {
     app.get(route, (_req, res) => res.type("html").send(fill(fs.readFileSync(path.join(pagesDir, file), "utf8"))));
   }
@@ -121,11 +130,19 @@ function createApp(env = process.env) {
     db,
     hub,
     close() {
-      poller.stopAll();
+      poller?.stopAll();
       hub.close();
       db.close();
     },
   };
+}
+
+// A https URL (e.g. an inquiry form) becomes a link; anything else is shown as text.
+function contactHtml(contact) {
+  if (!contact) return "（運営者の連絡先を設定してください）";
+  if (/^https:\/\/[^\s"'<>]+$/.test(contact))
+    return `<a href="${escapeHtml(contact)}" target="_blank" rel="noopener">お問い合わせフォーム</a>`;
+  return escapeHtml(contact);
 }
 
 function escapeHtml(s) {

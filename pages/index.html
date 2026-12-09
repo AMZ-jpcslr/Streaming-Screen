@@ -19,7 +19,7 @@
           <div class="eyebrow">OVERLAY STUDIO FOR YOUTUBE LIVE</div>
           <h1>配信画面を、<br />ブラウザだけで自分らしく。</h1>
           <p>
-            Streaming Screen は、中・小規模のYouTube配信者向けの配信画面エディターです。タイトル、時計、画像、コメント欄、スーパーチャット通知などのモジュールを並べて保存すると、専用URLをOBSのブラウザソースに貼るだけで配信に使えます。
+            Streaming Screen は、中・小規模のYouTube配信者向けの配信画面エディターです。タイトル、時計、画像、背景パネル、外部ウィジェット（コメント欄・通知）などのモジュールを並べて保存すると、専用URLをOBSのブラウザソースに貼るだけで配信に使えます。
           </p>
           <p>
             <a class="button" href="/auth/google">Googleでログイン</a>
@@ -38,15 +38,18 @@
           <h3>2. OBSに貼る</h3>
           <p class="muted">あなた専用のURLをOBSのブラウザソースに設定。保存した変更はすぐ配信画面に反映されます。</p>
         </div>
-        <div class="card">
+        <!--YT--><div class="card">
           <h3>3. YouTubeとつなぐ（任意）</h3>
           <p class="muted">YouTubeアカウントを読み取り専用で連携すると、配信中のコメントやスーパーチャット・メンバー加入を画面に表示できます。</p>
-        </div>
+        </div><!--/YT--><!--NOYT--><div class="card">
+          <h3>3. コメント欄も好きな位置に</h3>
+          <p class="muted">わんコメやStreamElementsなど、お使いのコメント・通知サービスのURLを「外部ウィジェット枠」に貼れば、レイアウトに合わせて表示できます。</p>
+        </div><!--/NOYT-->
       </section>
       <section class="card" style="margin-top: 32px">
         <h3>Googleユーザーデータの扱い</h3>
         <p class="muted">
-          ログインにはGoogleアカウントの氏名・メールアドレスのみを使います。YouTube連携（<code>youtube.readonly</code>）は、あなたの配信中ライブを見つけてコメントと支援イベントを配信画面に表示するためだけに使い、コメント内容は保存しません。詳しくは<a href="/privacy">プライバシーポリシー</a>をご覧ください。連携はいつでもエディターまたは<a href="https://myaccount.google.com/permissions">Googleアカウントの設定</a>から解除できます。
+          ログインにはGoogleアカウントの氏名・メールアドレスのみを使います。<!--YT-->YouTube連携（<code>youtube.readonly</code>）は、あなたの配信中ライブを見つけてコメントと支援イベントを配信画面に表示するためだけに使い、コメント内容は保存しません。連携はいつでもエディターまたは<a href="https://myaccount.google.com/permissions">Googleアカウントの設定</a>から解除できます。<!--/YT--><!--NOYT-->YouTubeアカウントやチャンネルのデータにはアクセスしません。<!--/NOYT-->詳しくは<a href="/privacy">プライバシーポリシー</a>をご覧ください。
         </p>
       </section>
     </main>

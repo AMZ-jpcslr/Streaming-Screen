@@ -16,6 +16,8 @@ globalThis.SceneRenderer = {
     stage.style.height = `${scene.height}px`;
     for (const m of scene.modules) {
       if (!m.visible || (m.type === "vtuber" && !editor)) continue;
+      // A widget frame without its own content still shows the streamer's decoration art.
+      if (m.type === "embed" && !editor && (!m.src || m.embedMode === "guide") && !m.frameSrc) continue;
       const el = document.createElement("div");
       el.className = `module ${m.type}`;
       el.dataset.id = m.id;
@@ -53,6 +55,31 @@ globalThis.SceneRenderer = {
         value.className = "clock-value";
         value.textContent = this.clock(m);
         el.append(value);
+      } else if (m.type === "embed") {
+        if (m.src && m.embedMode !== "guide") {
+          const frame = document.createElement("iframe");
+          frame.src = m.src;
+          frame.title = m.name;
+          frame.setAttribute("allow", "autoplay");
+          frame.setAttribute("referrerpolicy", "no-referrer");
+          Object.assign(frame.style, { width: "100%", height: "100%", border: "0", background: "transparent", colorScheme: "normal" });
+          frame.allowTransparency = true;
+          // In the editor the frame is a preview only; dragging must reach the module.
+          if (editor) frame.style.pointerEvents = "none";
+          el.append(frame);
+        }
+        if (editor) {
+          const label = document.createElement("span");
+          label.className = "embed-label";
+          let host = "";
+          try {
+            host = m.src ? new URL(m.src).host : "";
+          } catch {}
+          label.textContent = m.embedMode === "guide"
+            ? `外部ウィジェット（OBSで別ソースとして配置）\n${host}`
+            : host ? `外部ウィジェット：${host}` : "外部ウィジェット\nURLを設定してください";
+          el.append(label);
+        }
       } else if (m.type === "chat") {
         const list = document.createElement("ol");
         list.className = "chat-list";
@@ -70,6 +97,22 @@ globalThis.SceneRenderer = {
       else if (m.type !== "panel")
         el.textContent =
           m.type === "image" ? (editor ? "画像を選択" : "") : m.text;
+      if (m.inset) el.style.padding = `${m.inset}px`;
+      if (m.frameSrc) {
+        // The streamer's own decoration art (frame or backdrop) stretched over the module.
+        const deco = document.createElement("img");
+        deco.className = "decoration";
+        deco.src = m.frameSrc;
+        deco.alt = "";
+        deco.draggable = false;
+        Object.assign(deco.style, { position: "absolute", inset: "0", width: "100%", height: "100%", objectFit: "fill", pointerEvents: "none", zIndex: m.frameLayer === "back" ? "-1" : "2" });
+        el.style.isolation = "isolate";
+        for (const child of el.children) {
+          child.style.position ||= "relative";
+          child.style.zIndex = "1";
+        }
+        el.prepend(deco);
+      }
       stage.append(el);
       if (editor && !m.locked) {
         const handle = document.createElement("span");

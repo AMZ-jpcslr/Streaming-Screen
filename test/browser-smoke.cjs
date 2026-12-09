@@ -93,6 +93,20 @@ let browser, page;
   await page.getByRole("button", { name: "T 表題", exact: true }).click();
   await page.locator("#prop-text").fill("配信テスト <script>alert(1)</script>");
   await page.locator("#prop-text").press("Tab");
+  // Paint-style colour picker: pick from the square, lower opacity, commit as one undo step.
+  await page.locator("#prop-color").click();
+  const sq = await page.locator(".cp-square").boundingBox();
+  await page.mouse.click(sq.x + sq.width - 2, sq.y + 2);
+  await page.locator(".cp-hex").fill("#ff0000");
+  await page.locator(".cp-alpha-num").fill("50");
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+  await page.getByRole("button", { name: "決定" }).click();
+  assert.equal(await page.locator(".cp-pop").count(), 0);
+  assert.match(await page.locator("#prop-color").innerText(), /#ff000080/);
+  assert.equal(await page.locator("#stage .title").evaluate((e) => getComputedStyle(e).color), "rgba(255, 0, 0, 0.5)");
+  await page.locator("#prop-background").click();
+  await page.keyboard.press("Escape");
+  assert.equal(await page.locator(".cp-pop").count(), 0);
   const title = page.locator("#stage .title");
   const box = await title.boundingBox();
   await page.mouse.move(box.x + 20, box.y + 20);
@@ -118,7 +132,7 @@ let browser, page;
     "base64",
   );
   await page
-    .locator("#properties input[type=file]")
+    .locator("#properties input[type=file]").first()
     .setInputFiles({ name: "sample.png", mimeType: "image/png", buffer: png });
   await page.waitForFunction(() =>
     document.querySelector("#prop-src")?.value.includes("/uploads/u/"),
