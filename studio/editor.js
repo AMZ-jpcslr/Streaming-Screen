@@ -16,7 +16,20 @@ const labels = {
   vtuber: "◇  VTube Studio",
   chat: "☰  コメント欄",
   alerts: "★  スパチャ通知",
+  embed: "⧉  外部ウィジェット",
 };
+let features = { youtube: false };
+// With YouTube features off, starter templates use external widget frames instead.
+function adaptToFeatures(next) {
+  if (features.youtube) return next;
+  for (const m of next.modules)
+    if (m.type === "chat" || m.type === "alerts") {
+      const name = m.type === "chat" ? "コメント（外部ウィジェット）" : "通知（外部ウィジェット）";
+      Object.assign(m, { type: "embed", name, embedMode: "iframe", src: "", background: "transparent" });
+      delete m.maxItems;
+    }
+  return next;
+}
 function status(message, error = false) {
   $("status").textContent = message;
   $("status").classList.toggle("error", error);
@@ -82,7 +95,7 @@ function properties() {
   const m = current();
   $("properties").hidden = !m;
   $("empty").hidden = !!m;
-  $("obs-panel").hidden = m?.type !== "vtuber";
+  $("obs-panel").hidden = !["vtuber", "embed"].includes(m?.type);
   $("properties").replaceChildren();
   if (!m) return;
   function field(key, label, type = "text", options = {}) {
@@ -157,6 +170,21 @@ function properties() {
     field("seconds", "秒を表示", "checkbox");
     field("date", "日付を表示", "checkbox");
   }
+  if (m.type === "embed") {
+    field("src", "ウィジェットURL（わんコメ、StreamElements など）", "text", { wide: true });
+    field("embedMode", "表示方法", "select", {
+      wide: true,
+      choices: [
+        ["iframe", "この配信画面の中に表示"],
+        ["guide", "枠だけ（OBSに別のブラウザソースとして追加）"],
+      ],
+    });
+    const help = document.createElement("p");
+    help.className = "muted wide";
+    help.textContent =
+      "コメントやスパチャ通知は、わんコメやStreamElementsなどの専用サービスで作ったOBS用URLを貼ると、この枠の位置とサイズで表示されます。ローカルで動くツールは http://localhost のURLも使えます。埋め込みを拒否するサービスで表示されない場合は「枠だけ」にして、OBSにそのURLのブラウザソースを追加し、下の「OBSのソースに配置を反映」で位置を合わせてください。";
+    $("properties").append(help);
+  }
   if (m.type === "image") {
     field("src", "画像URL", "text", { wide: true });
     field("fit", "画像の収め方", "select", {
@@ -207,6 +235,8 @@ function properties() {
 for (const [type, label] of Object.entries(labels)) {
   const b = document.createElement("button");
   b.textContent = label;
+  b.dataset.type = type;
+  b.hidden = type === "chat" || type === "alerts";
   b.disabled = true;
   b.onclick = () => {
     if (scene.modules.length >= 100)
@@ -503,7 +533,7 @@ $("obs-connect").onclick = async () => {
 };
 $("obs-apply").onclick = async () => {
   const m = current();
-  if (m?.type !== "vtuber") return;
+  if (!["vtuber", "embed"].includes(m?.type)) return;
   try {
     if (!obs || !$("obs-source").value)
       throw new Error("OBSへ接続してソースを選択してください");
@@ -538,8 +568,8 @@ $("obs-apply").onclick = async () => {
   }
 };
 $("save").disabled = true;
-request("/api/scene")
-  .then((value) => {
+Promise.all([request("/api/scene"), loadMe()])
+  .then(([value]) => {
     scene = SceneSchema.validate(value.scene);
     setOverlayPath(value.overlayPath);
     if (value.isNew && !sessionStorage.getItem("ss-templates-shown")) {
@@ -571,7 +601,7 @@ function openTemplates() {
     thumb.className = "thumb";
     const inner = document.createElement("div");
     thumb.append(inner);
-    const sample = t.build();
+    const sample = adaptToFeatures(t.build());
     SceneRenderer.render(inner, sample, true);
     inner.querySelectorAll(".resize-handle").forEach((h) => h.remove());
     const title = document.createElement("strong");
@@ -582,7 +612,7 @@ function openTemplates() {
     b.append(thumb, title, desc);
     b.onclick = () => {
       checkpoint();
-      scene = t.build();
+      scene = adaptToFeatures(t.build());
       selected = null;
       changed();
       render();
@@ -604,6 +634,11 @@ async function loadMe() {
   try {
     const me = await request("/api/me");
     $("me").textContent = me.name;
+    features = me.features || features;
+    $("yt-section").hidden = !features.youtube;
+    for (const b of $("add").querySelectorAll("button"))
+      if (["chat", "alerts"].includes(b.dataset.type)) b.hidden = !features.youtube;
+    if (!features.youtube) return;
     const yt = me.youtube;
     $("yt-connect").hidden = yt.connected;
     $("yt-disconnect").hidden = !yt.connected;
@@ -704,4 +739,4 @@ $("delete-account").onclick = async () => {
   if (messages[p]) setTimeout(() => status(messages[p], p !== "connected"), 600);
   if (p) window.history.replaceState(null, "", "/studio");
 }
-loadMe();
+

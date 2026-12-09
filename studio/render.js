@@ -16,6 +16,7 @@ globalThis.SceneRenderer = {
     stage.style.height = `${scene.height}px`;
     for (const m of scene.modules) {
       if (!m.visible || (m.type === "vtuber" && !editor)) continue;
+      if (m.type === "embed" && !editor && (!m.src || m.embedMode === "guide")) continue;
       const el = document.createElement("div");
       el.className = `module ${m.type}`;
       el.dataset.id = m.id;
@@ -53,6 +54,31 @@ globalThis.SceneRenderer = {
         value.className = "clock-value";
         value.textContent = this.clock(m);
         el.append(value);
+      } else if (m.type === "embed") {
+        if (m.src && m.embedMode !== "guide") {
+          const frame = document.createElement("iframe");
+          frame.src = m.src;
+          frame.title = m.name;
+          frame.setAttribute("allow", "autoplay");
+          frame.setAttribute("referrerpolicy", "no-referrer");
+          Object.assign(frame.style, { width: "100%", height: "100%", border: "0", background: "transparent", colorScheme: "normal" });
+          frame.allowTransparency = true;
+          // In the editor the frame is a preview only; dragging must reach the module.
+          if (editor) frame.style.pointerEvents = "none";
+          el.append(frame);
+        }
+        if (editor) {
+          const label = document.createElement("span");
+          label.className = "embed-label";
+          let host = "";
+          try {
+            host = m.src ? new URL(m.src).host : "";
+          } catch {}
+          label.textContent = m.embedMode === "guide"
+            ? `外部ウィジェット（OBSで別ソースとして配置）\n${host}`
+            : host ? `外部ウィジェット：${host}` : "外部ウィジェット\nURLを設定してください";
+          el.append(label);
+        }
       } else if (m.type === "chat") {
         const list = document.createElement("ol");
         list.className = "chat-list";

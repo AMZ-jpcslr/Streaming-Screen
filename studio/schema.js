@@ -1,6 +1,6 @@
 (function (root) {
   "use strict";
-  const types = ["title", "text", "clock", "image", "panel", "vtuber", "chat", "alerts"];
+  const types = ["title", "text", "clock", "image", "panel", "vtuber", "chat", "alerts", "embed"];
   const number = (v, min, max) =>
     typeof v === "number" && Number.isFinite(v) && v >= min && v <= max;
   function validate(scene) {
@@ -48,6 +48,12 @@
         typeof m.date !== "boolean"
       )
         throw new Error("表示設定が不正です");
+      if (m.type === "embed") {
+        if (m.src && !/^(https:\/\/[^\s]+|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/[^\s]*)?)$/i.test(m.src))
+          throw new Error("ウィジェットURLは https:// か http://localhost のURLを指定してください");
+        if (m.embedMode !== undefined && !["iframe", "guide"].includes(m.embedMode))
+          throw new Error("ウィジェットの表示方法が不正です");
+      }
       if (m.maxItems !== undefined && !(Number.isInteger(m.maxItems) && m.maxItems >= 1 && m.maxItems <= 30))
         throw new Error("表示件数は1〜30で指定してください");
       if (
@@ -79,11 +85,12 @@
         vtuber: "VTube Studio",
         chat: "コメント欄",
         alerts: "スパチャ・メンバー通知",
+        embed: "外部ウィジェット",
       }[type],
       x: 80,
       y: 80,
-      width: { vtuber: 500, chat: 520, alerts: 760 }[type] || 600,
-      height: { vtuber: 800, chat: 640, alerts: 180 }[type] || 120,
+      width: { vtuber: 500, chat: 520, alerts: 760, embed: 520 }[type] || 600,
+      height: { vtuber: 800, chat: 640, alerts: 180, embed: 640 }[type] || 120,
       fontSize: type === "chat" ? 26 : type === "alerts" ? 32 : 48,
       opacity: 1,
       color: "#ffffff",
@@ -98,6 +105,7 @@
       seconds: true,
       date: false,
       ...(type === "chat" ? { maxItems: 8 } : {}),
+      ...(type === "embed" ? { embedMode: "iframe" } : {}),
     };
   }
   const api = { validate, create, types };

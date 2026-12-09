@@ -71,7 +71,7 @@
               このURLを知っている人は誰でもあなたの配信画面を表示できます。配信に映ったり漏れたりしたら「作り直す」を押してください（古いURLはすぐ使えなくなります）。
             </p>
           </section>
-          <section>
+          <section id="yt-section" hidden>
             <h2>YouTube コメント・通知</h2>
             <p id="yt-state" class="muted">確認中…</p>
             <button id="yt-connect" hidden>YouTubeを連携</button
@@ -114,9 +114,9 @@
         <p id="empty" class="muted">モジュールを選択してください。</p>
         <form id="properties" hidden></form>
         <section id="obs-panel" hidden>
-          <h2>VTube Studio → OBS</h2>
+          <h2>OBSのソースに配置を反映</h2>
           <p class="muted">
-            OBSに追加済みの透過キャプチャへ配置枠を反映します。映像はOBSで合成されます。
+            OBSに追加済みのソース（VTube Studioのキャプチャや、別に追加したブラウザソース）を、この枠の位置とサイズに合わせます。
           </p>
           <label
             >WebSocket URL<input

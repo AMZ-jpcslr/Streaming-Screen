@@ -16,6 +16,7 @@ before(async () => {
   svc = createApp({
     DATA_DIR: dir,
     DEV_LOGIN: "1",
+    YOUTUBE_FEATURES: "1",
     YT_POLL_MS: "5000",
     __ytApi: () => ({
       liveBroadcasts: { list: async () => ({ data: { items: fakeYoutube.broadcasts } }) },
@@ -48,6 +49,7 @@ async function sse(url) {
   const reader = r.body.getReader();
   const decoder = new TextDecoder();
   let buf = "";
+  let pending = null;
   const events = [];
   return {
     status: r.status,
@@ -57,7 +59,9 @@ async function sse(url) {
         const found = events.findIndex(pred);
         if (found >= 0) return events.splice(found, 1)[0];
         if (Date.now() > deadline) throw new Error("timeout waiting for SSE event");
-        const { value, done } = await Promise.race([reader.read(), new Promise((res) => setTimeout(() => res({ value: null }), 200))]);
+        // Keep one pending read so a chunk arriving after the timeout is not lost.
+        pending ||= reader.read().then((r) => ((pending = null), r));
+        const { value, done } = await Promise.race([pending, new Promise((res) => setTimeout(() => res({ value: null }), 200))]);
         if (done) return null;
         if (value) buf += decoder.decode(value, { stream: true });
         let i;
@@ -234,4 +238,50 @@ test("account deletion removes data and invalidates the overlay", async () => {
 
 test("production refuses to start without secrets", () => {
   assert.throws(() => createApp({ NODE_ENV: "production", DATA_DIR: dir }), /SESSION_SECRET/);
+});
+
+test("embed modules accept https and localhost widget URLs only", () => {
+  const s = scene();
+  const embed = { ...create("embed"), src: "https://streamelements.com/overlay/abc" };
+  s.modules.push(embed);
+  assert.doesNotThrow(() => validate(s));
+  for (const src of ["http://localhost:11180/templates/basic/", "http://127.0.0.1:8080/", ""]) {
+    embed.src = src;
+    assert.doesNotThrow(() => validate(s), src);
+  }
+  for (const src of ["http://example.com/", "javascript:alert(1)", "data:text/html,x", "https://a b"]) {
+    embed.src = src;
+    assert.throws(() => validate(s), src);
+  }
+  embed.src = "";
+  embed.embedMode = "popup";
+  assert.throws(() => validate(s));
+});
+
+test("with YouTube features off, YouTube routes and policy text are hidden", async () => {
+  const dir2 = fs.mkdtempSync(path.join(os.tmpdir(), "streaming-screen-noyt-"));
+  const svc2 = createApp({ DATA_DIR: dir2, DEV_LOGIN: "1" });
+  const srv = await new Promise((resolve) => {
+    const s = svc2.app.listen(0, "127.0.0.1", () => resolve(s));
+  });
+  const b2 = `http://127.0.0.1:${srv.address().port}`;
+  try {
+    const r = await fetch(`${b2}/auth/dev?name=noyt&next=none`, { redirect: "manual" });
+    const cookie = r.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+    const me = await (await fetch(`${b2}/api/me`, { headers: { cookie } })).json();
+    assert.equal(me.features.youtube, false);
+    assert.equal((await fetch(`${b2}/auth/youtube`, { headers: { cookie }, redirect: "manual" })).status, 404);
+    assert.equal((await fetch(`${b2}/api/youtube/status`, { headers: { cookie } })).status, 404);
+    assert.equal((await fetch(`${b2}/api/test-event`, { method: "POST", headers: { cookie } })).status, 404);
+    for (const page of ["/", "/privacy", "/terms"]) {
+      const html = await (await fetch(b2 + page)).text();
+      assert.doesNotMatch(html, /youtube\.readonly|YT-->/, page);
+    }
+    assert.match(await (await fetch(b2 + "/privacy")).text(), /外部ウィジェット/);
+  } finally {
+    svc2.close();
+    srv.closeAllConnections?.();
+    await new Promise((resolve) => srv.close(resolve));
+    fs.rmSync(dir2, { recursive: true, force: true });
+  }
 });
