@@ -173,12 +173,14 @@ globalThis.SceneRenderer = {
         el.prepend(deco);
       }
       stage.append(el);
-      if (editor && !m.locked) {
-        const handle = document.createElement("span");
-        handle.className = "resize-handle";
-        handle.setAttribute("aria-hidden", "true");
-        el.append(handle);
-      }
+      if (editor && !m.locked)
+        for (const dir of ["nw", "n", "ne", "e", "se", "s", "sw", "w"]) {
+          const handle = document.createElement("span");
+          handle.className = `resize-handle ${dir}`;
+          handle.dataset.dir = dir;
+          handle.setAttribute("aria-hidden", "true");
+          el.append(handle);
+        }
     }
   },
   roleColors: { owner: "#ffd54a", mod: "#7fb2ff", member: "#3fd18b" },
