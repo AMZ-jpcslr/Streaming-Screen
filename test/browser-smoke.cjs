@@ -118,7 +118,7 @@ let browser, page;
     "base64",
   );
   await page
-    .locator("#properties input[type=file]")
+    .locator("#properties input[type=file]").first()
     .setInputFiles({ name: "sample.png", mimeType: "image/png", buffer: png });
   await page.waitForFunction(() =>
     document.querySelector("#prop-src")?.value.includes("/uploads/u/"),
