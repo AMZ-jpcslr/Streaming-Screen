@@ -76,11 +76,17 @@
   }
 
   // ---------- small pieces ----------
+  // w = fixed width in px; leave it out for a stage that fills its container
+  // (scaled after render by fitStages), which keeps every screen fluid.
   const stage = (show, sceneKey, w, opts = {}) => {
     const live = opts.live || { ...M.defaultLive(), scene: sceneKey };
-    const h = Math.round((w * 9) / 16);
-    return `<div class="stagebox" style="width:${w}px;height:${h}px"><div class="sc" style="transform:scale(${w / 1920})">${R.html(show, S.brand, live, sceneKey, { preview: true, ...opts })}</div></div>`;
+    const inner = R.html(show, S.brand, live, sceneKey, { preview: true, ...opts });
+    if (!w) return `<div class="stagebox fluid"><div class="sc" style="transform:scale(0.1)">${inner}</div></div>`;
+    return `<div class="stagebox" style="width:${w}px;height:${Math.round((w * 9) / 16)}px"><div class="sc" style="transform:scale(${w / 1920})">${inner}</div></div>`;
   };
+  function fitStages() {
+    for (const b of root.querySelectorAll(".stagebox.fluid")) b.firstElementChild.style.transform = `scale(${b.clientWidth / 1920})`;
+  }
   const kindTag = (k) => `<span class="tag t-${k}">${esc(M.KINDS[k].label)}</span>`;
   const nav = (on) => {
     const s = nextShow();
@@ -138,8 +144,8 @@
      <h2 class="min" style="font-size:30px;margin:8px 0 6px">${esc(s.title)}</h2>
      <div class="row muted" style="font-weight:700;gap:16px">${I("clock")}<span>${fmtDate(s.startAt)} 開始</span><b style="color:var(--shu)">${until(s.startAt)}</b><span>予定 約${onScenes(s).reduce((a, x) => a + x.minutes, 0)}分</span></div>
      <div class="lbl" style="margin-top:18px">番組の段取り</div>
-     <div class="strip">${onScenes(s)
-       .map((x, i) => `${i ? `<span class="arr">${I("arrow")}</span>` : ""}<a class="it" href="#/studio/${s.id}" onclick="V2.pick('${x.key}')" style="text-decoration:none">${stage(s, x.key, 168)}<span style="font-weight:700">${esc(x.label)} <span class="muted">${x.minutes ? x.minutes + "分" : "必要なとき"}</span></span></a>`)
+     <div class="strip" style="grid-template-columns:repeat(${onScenes(s).length},minmax(0,1fr))">${onScenes(s)
+       .map((x, i) => `<a class="it" href="#/studio/${s.id}" onclick="V2.pick('${x.key}')" style="text-decoration:none"><span class="row" style="gap:4px"><span class="num muted" style="font-weight:700">${i + 1}</span></span>${stage(s, x.key)}<span style="font-weight:700">${esc(x.label)} <span class="muted">${x.minutes ? x.minutes + "分" : "必要なとき"}</span></span></a>`)
        .join("")}</div>
      <div class="row wrap" style="margin-top:18px">
       <a class="btn shu" href="#/live/${s.id}">${I("live")}本番卓をひらく</a>
@@ -150,7 +156,7 @@
         : `<section class="card hero empty">まだ番組がありません。右の「新しい番組をつくる」から始めましょう。</section>`
     }
     <section><div class="row"><h2 class="h2">これまでの番組</h2><span class="muted">複製すると段取りと見た目をそのまま使えます</span></div>
-     ${others.length ? `<div class="past">${others.map((x) => `<div class="card"><a href="#/studio/${x.id}">${stage(x, "main", 214)}</a><div class="row">${kindTag(x.kind)}<b style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.title)}</b></div><div class="row"><span class="muted">${fmtDate(x.startAt)}</span><span class="spacer"></span><button class="btn sm" onclick="V2.dup(${x.id})">${I("dup")}もう一度使う</button></div></div>`).join("")}</div>` : `<div class="empty" style="margin-top:12px">番組をつくると、ここに並びます</div>`}
+     ${others.length ? `<div class="past">${others.map((x) => `<div class="card"><a href="#/studio/${x.id}">${stage(x, "main")}</a><div class="row">${kindTag(x.kind)}<b style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.title)}</b></div><div class="row"><span class="muted">${fmtDate(x.startAt)}</span><span class="spacer"></span><button class="btn sm" onclick="V2.dup(${x.id})">${I("dup")}もう一度使う</button></div></div>`).join("")}</div>` : `<div class="empty" style="margin-top:12px">番組をつくると、ここに並びます</div>`}
     </section>
    </div>
    <div class="col" style="gap:22px">
@@ -167,7 +173,7 @@
     `<main class="main pad"><div class="row"><h1 class="h1">番組</h1><span class="spacer"></span><a class="btn shu" href="#/new">${I("plus")}新しい番組</a></div>
   <div class="past" style="margin-top:20px">${S.shows
     .map(
-      (x) => `<div class="card"><a href="#/studio/${x.id}">${stage(x, "main", 260)}</a><div class="row">${kindTag(x.kind)}<b>${esc(x.title)}</b></div><div class="muted">${fmtDate(x.startAt)}</div>
+      (x) => `<div class="card"><a href="#/studio/${x.id}">${stage(x, "main")}</a><div class="row">${kindTag(x.kind)}<b>${esc(x.title)}</b></div><div class="muted">${fmtDate(x.startAt)}</div>
    <div class="row wrap"><a class="btn sm" href="#/studio/${x.id}">${I("studio")}スタジオ</a><a class="btn sm" href="#/live/${x.id}">${I("live")}本番卓</a><button class="btn sm" onclick="V2.dup(${x.id})">${I("dup")}</button><button class="btn sm" onclick="V2.del(${x.id})" title="削除">${I("trash")}</button></div></div>`,
     )
     .join("") || `<div class="empty">まだ番組がありません</div>`}</div></main>`;
@@ -206,7 +212,7 @@
    <button class="btn shu" style="height:50px;font-size:16px;margin-top:6px" onclick="V2.createShow()">${I("sparkle")}この内容で番組をつくる</button>
   </div>
   <div class="pv"><div class="eyebrow">できあがるシーン（プレビュー）</div><h2 class="min" style="font-size:24px;margin:0">${esc(draft.title)}</h2>
-   <div class="grid2">${onScenes(draft).map((x) => `<div class="col" style="gap:6px">${stage(draft, x.key, half(innerWidth - 76 - 520 - 72))}<b>${esc(x.label)}</b></div>`).join("")}</div></div>
+   <div class="grid2">${onScenes(draft).map((x) => `<div class="col" style="gap:6px">${stage(draft, x.key)}<b>${esc(x.label)}</b></div>`).join("")}</div></div>
   </div></main>`
     );
   };
@@ -231,10 +237,10 @@
     const pro = S.ui.mode === "pro";
     return (
       nav("studio") +
-      `<main class="main studio" style="overflow:hidden">
+      `<main class="main studio">
   <div class="stop"><a class="btn sm ghost" href="#/">${I("back")}</a><input class="title" value="${esc(s.title)}" maxlength="60" oninput="V2.set('title',this.value)">${kindTag(s.kind)}
    <div class="seg" style="margin-left:10px"><button class="${pro ? "" : "on"}" onclick="V2.mode('easy')">かんたん</button><button class="${pro ? "on" : ""}" onclick="V2.mode('pro')">こだわり</button></div>
-   <span class="spacer"></span><span id="saved" class="muted" style="font-weight:700">保存済み</span>
+   <span class="spacer"></span><span id="saved" class="muted" style="font-weight:700;white-space:nowrap">保存済み</span>
    <button class="btn sm" onclick="V2.copyUrl(${s.id})">${I("copy")}OBS用URL</button><a class="btn sm shu" href="#/live/${s.id}">${I("live")}本番卓へ</a></div>
   <div class="sbody">
    <aside class="ros"><div class="lbl">番組の進行</div>
@@ -248,15 +254,18 @@
   };
   // Two stages side by side in a column of the given width.
   const half = (total) => (innerWidth <= 760 ? innerWidth - 40 : Math.max(220, Math.min(520, Math.floor((total - 16) / 2))));
-  const stageW = () => Math.max(480, Math.min(1100, innerWidth - 76 - 230 - 320 - 48));
+  const stageW = () => {
+    const side = innerWidth < 1200 ? 200 + 280 : 230 + 320;
+    return Math.round(Math.max(420, Math.min(1100, innerWidth - 76 - side - 48, ((innerHeight - 62 - 150) * 16) / 9)));
+  };
 
   function easyCenter(s, sc) {
     const w = stageW();
-    return `${stage(s, sc.key, w)}
+    return `<div class="mainstage">${stage(s, sc.key)}</div>
    <div><div class="lbl">配置のパターン</div><div class="layouts">${Object.entries(M.LAYOUTS)
      .map(([k, l]) => {
        const tmp = { ...s, scenes: s.scenes.map((x) => (x.key === sc.key ? { ...x, layout: k, custom: {} } : x)) };
-       return `<button class="${sc.layout === k ? "on" : ""}" onclick="V2.layout('${k}')">${stage(tmp, sc.key, Math.floor((w - 60) / 6) - 16)}${esc(l)}</button>`;
+       return `<button class="${sc.layout === k ? "on" : ""}" onclick="V2.layout('${k}')">${stage(tmp, sc.key)}${esc(l)}</button>`;
      })
      .join("")}</div></div>
    <div class="settings">
@@ -348,7 +357,7 @@
     <span class="lbl">飾り</span><div class="row wrap">${Object.entries(M.MOTIFS).map(([k, l]) => `<button class="chip ${b.motif === k ? "on" : ""}" onclick="V2.brand('motif','${k}')">${l}</button>`).join("")}</div>
    </section></div>
    <section class="card"><div class="row"><h3 class="h2" style="font-size:18px">この見た目でできる画面</h3><span class="muted">「${esc(s.title)}」で表示中</span></div>
-    <div class="grid2" style="margin-top:14px">${["wait", "main", "brb", "end"].map((k) => `<div class="col" style="gap:6px">${stage(s, k, half(innerWidth - 76 - 80 - 420 - 24 - 42))}<b>${esc(sceneOf(s, k).label)}</b></div>`).join("")}</div></section>
+    <div class="grid2" style="margin-top:14px">${["wait", "main", "brb", "end"].map((k) => `<div class="col" style="gap:6px">${stage(s, k)}<b>${esc(sceneOf(s, k).label)}</b></div>`).join("")}</div></section>
   </div></main>`
     );
   };
@@ -363,7 +372,6 @@
     const pvw = S.ui.preview && sceneOf(s, S.ui.preview)?.on && S.ui.preview !== live.scene ? S.ui.preview : nextKey(s, live.scene);
     const cur = sceneOf(s, live.scene);
     const isSong = s.setlist.length > 0;
-    const w = innerWidth <= 760 ? innerWidth - 34 : Math.max(300, Math.min(560, (innerWidth - 76 - 340 - 52 - 18) / 2));
     return (
       `<style>body{background:#121A2E}.nav{background:#0B1120}</style>` +
       nav("live") +
@@ -376,13 +384,13 @@
     <button class="btn sm hide-m" onclick="V2.copyPhone(${s.id})">${I("phone")}スマホで開く</button>
     <a class="btn sm hide-m" href="#/studio/${s.id}">スタジオへ</a></div>
    <div class="col" style="gap:16px;min-width:0">
-    <div class="pp"><div><div class="t"><span style="width:10px;height:10px;border-radius:50%;background:var(--shu)"></span>いま映っている画面</div><div class="pgm">${stage(s, live.scene, w, { live })}</div></div>
-     <div class="pvwbox"><div class="t">${I("eye")}次に出す画面（確認用）</div>${pvw ? stage(s, pvw, w, { live: { ...live, scene: pvw } }) : ""}<div class="row" style="margin-top:10px"><button class="btn sm shu" onclick="V2.take()" ${pvw ? "" : "disabled"}>${I("play")}この画面を映す（スペース）</button></div></div></div>
+    <div class="pp"><div><div class="t"><span style="width:10px;height:10px;border-radius:50%;background:var(--shu)"></span>いま映っている画面</div><div class="pgm">${stage(s, live.scene, 0, { live })}</div></div>
+     <div class="pvwbox"><div class="t">${I("eye")}次に出す画面（確認用）</div>${pvw ? stage(s, pvw, 0, { live: { ...live, scene: pvw } }) : ""}<div class="row" style="margin-top:10px"><button class="btn sm shu" onclick="V2.take()" ${pvw ? "" : "disabled"}>${I("play")}この画面を映す（スペース）</button></div></div></div>
     <div><div class="lab" style="margin-bottom:8px">シーンを切り替える <span style="font-weight:500">クリックですぐ切替・右クリックで「次に出す」に入れる</span></div>
      <div class="scenesw">${s.scenes
        .map((x) => {
          const st = x.key === live.scene ? "pgm" : x.key === pvw ? "pvw" : "";
-         return `<button class="${st}" ${x.on ? "" : "disabled"} onclick="V2.cut('${x.key}')" oncontextmenu="event.preventDefault();V2.pvw('${x.key}')"><span class="hide-m">${stage(s, x.key, 150, { live: { ...live, scene: x.key } })}</span><span class="row" style="gap:6px;width:100%"><b style="flex:1">${esc(x.label)}</b><span class="kb">${M.SCENES[x.key].key}</span></span><span class="lab" style="color:${st === "pgm" ? "#FF8A70" : ""}">${st === "pgm" ? "● 放送中" : st === "pvw" ? "次に出す" : "押すと切替"}</span></button>`;
+         return `<button class="${st}" ${x.on ? "" : "disabled"} onclick="V2.cut('${x.key}')" oncontextmenu="event.preventDefault();V2.pvw('${x.key}')"><span class="hide-m thumb">${stage(s, x.key, 0, { live: { ...live, scene: x.key } })}</span><span class="row" style="gap:6px;width:100%"><b style="flex:1">${esc(x.label)}</b><span class="kb">${M.SCENES[x.key].key}</span></span><span class="lab" style="color:${st === "pgm" ? "#FF8A70" : ""}">${st === "pgm" ? "● 放送中" : st === "pvw" ? "次に出す" : "押すと切替"}</span></button>`;
        })
        .join("")}</div></div>
     <div class="box hide-m"><div class="row"><span class="lab">段取りの進み</span><span class="spacer"></span><b>${esc(cur.label)}</b></div>
@@ -977,13 +985,17 @@
         } catch {}
       }
     }
+    fitStages();
     if (r.name === "studio" && S.ui.mode === "pro") wireCanvas();
   }
   function renderSoon(ms = 250) {
     later("render", render, ms);
   }
   addEventListener("hashchange", render);
-  addEventListener("resize", () => renderSoon(150));
+  addEventListener("resize", () => {
+    fitStages();
+    renderSoon(200);
+  });
   addEventListener("keydown", (e) => {
     const r = route();
     if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return;
@@ -1011,6 +1023,7 @@
       loadBrandFonts();
       render();
       document.fonts?.ready.then(() => setTimeout(render, 50));
+      new ResizeObserver(fitStages).observe(root);
     } catch (e) {
       root.innerHTML = `<main class="main pad"><div class="empty">${esc(e.message)}</div></main>`;
     }
