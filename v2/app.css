@@ -228,3 +228,16 @@ textarea.field{height:auto;padding:10px 13px;line-height:1.6;resize:vertical}
   .pad{padding:18px}
   .sbody{grid-template-columns:1fr}
 }
+
+/* VTube Studio panel on the desk */
+.vtstabs{display:flex;gap:4px;margin:10px 0 12px;background:#0E1526;border-radius:10px;padding:3px}
+.vtstabs button{flex:1;border:0;background:none;color:var(--nmut);font:700 12px inherit;padding:7px 0;border-radius:8px;cursor:pointer;white-space:nowrap}
+.vtstabs button.on{background:var(--night2);color:var(--ntext)}
+.vtspad{display:grid;grid-template-columns:repeat(3,auto);gap:6px;justify-content:start}
+.vtspad .chip{min-width:44px;justify-content:center}
+.vtsrow{display:grid;grid-template-columns:44px 1fr 44px;gap:8px;align-items:center;font-size:12px;color:var(--nmut);font-weight:700}
+.vtsrow b{color:var(--ntext);text-align:right}
+.vtsitem{display:flex;align-items:center;gap:8px;justify-content:space-between;background:#0E1526;border:1px solid #2A3550;border-radius:10px;padding:8px 10px;color:var(--ntext);font:inherit;cursor:pointer;text-align:left}
+.vtsitem.on{border-color:var(--shu)}
+.vtsitem b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.vtscard .seg{flex-wrap:wrap}

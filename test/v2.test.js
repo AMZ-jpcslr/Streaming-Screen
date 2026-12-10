@@ -115,3 +115,18 @@ test("guest login works only when enabled", async () => {
   s2.closeAllConnections?.();
   await new Promise((resolve) => s2.close(resolve));
 });
+
+test("v2: VTube Studio scene targets", () => {
+  const M = require("../v2/model");
+  const show = M.newShow({ kind: "song" });
+  const main = show.scenes.find((x) => x.key === "main");
+  assert.deepEqual(M.vtsTarget(main), { ...M.VTS_PRESETS.right, size: -30 });
+  assert.deepEqual(M.vtsTarget(show.scenes.find((x) => x.key === "brb")), M.VTS_PRESETS.hidden);
+  // a recorded position is kept and clamped; "custom" without one falls back
+  const n = M.normalizeShow({ ...show, scenes: show.scenes.map((x) => (x.key === "main" ? { ...x, vts: "custom", vtsPos: { x: 0.123456, y: 5000, size: 300, rot: 10 }, vtsHotkey: " 背景_夜 " } : x.key === "op" ? { ...x, vts: "custom" } : x)) });
+  const m2 = n.scenes.find((x) => x.key === "main");
+  assert.deepEqual(m2.vtsPos, { x: 0.123, y: 1000, size: 100, rot: 10 });
+  assert.equal(m2.vtsHotkey, "背景_夜");
+  assert.deepEqual(M.vtsTarget(m2), m2.vtsPos);
+  assert.equal(n.scenes.find((x) => x.key === "op").vts, "right");
+});

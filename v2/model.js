@@ -30,7 +30,33 @@
     minimal: "文字だけ",
   };
   const TRANSITIONS = { fade: "フェード", slide: "スライド", cut: "カット" };
-  const VTS_POS = { left: "左", center: "中央", right: "右", hidden: "隠す" };
+  const VTS_POS = { left: "左", center: "中央", right: "右", hidden: "隠す", custom: "記録した位置" };
+  // VTube Studio MoveModelRequest coordinates: [0,0] is the screen centre and
+  // -1/1 the edges; size runs -100..100. "hidden" parks the model off screen,
+  // so face tracking keeps running while it is out of view.
+  const VTS_PRESETS = {
+    left: { x: -0.55, y: -0.35, size: -30, rot: 0 },
+    center: { x: 0, y: -0.35, size: -30, rot: 0 },
+    right: { x: 0.55, y: -0.35, size: -30, rot: 0 },
+    hidden: { x: 2.6, y: -0.35, size: -30, rot: 0 },
+  };
+  function normalizeVtsPos(v, d) {
+    if (!v || typeof v !== "object") return d || null;
+    return {
+      x: Math.round(num(v.x, -1000, 1000, 0) * 1000) / 1000,
+      y: Math.round(num(v.y, -1000, 1000, 0) * 1000) / 1000,
+      size: Math.round(num(v.size, -100, 100, -30) * 10) / 10,
+      rot: Math.round(num(v.rot, -360, 360, 0)),
+    };
+  }
+  // Where the model goes for a scene, or null when the scene leaves it alone.
+  function vtsTarget(sc) {
+    if (!sc) return null;
+    if (sc.vts === "custom") return sc.vtsPos || null;
+    const p = VTS_PRESETS[sc.vts];
+    if (!p) return null;
+    return sc.vts === "hidden" ? p : { ...p, size: sc.vtsSize };
+  }
   const FONTS = {
     mochiyPop: { label: "Mochiy Pop One（ポップ）", css: '"Mochiy Pop One", sans-serif', google: "Mochiy+Pop+One" },
     zenMaru: { label: "Zen Maru Gothic（やさしい丸）", css: '"Zen Maru Gothic", sans-serif', google: "Zen+Maru+Gothic:wght@500;700;900" },
@@ -166,6 +192,9 @@
       layout: key === "main" && kind === "game" ? "game" : key === "brb" ? "center" : "right",
       transition: "fade",
       vts: key === "brb" ? "hidden" : "right",
+      vtsSize: -30,
+      vtsPos: null,
+      vtsHotkey: "",
       text: texts[key],
       parts: {},
       custom: {},
@@ -214,7 +243,10 @@
       minutes: Math.round(num(s.minutes, 0, 600, d.minutes)),
       layout: pick(s.layout, LAYOUTS, d.layout),
       transition: pick(s.transition, TRANSITIONS, d.transition),
-      vts: pick(s.vts, VTS_POS, d.vts),
+      vts: s.vts === "custom" && !normalizeVtsPos(s.vtsPos) ? d.vts : pick(s.vts, VTS_POS, d.vts),
+      vtsSize: Math.round(num(s.vtsSize, -100, 100, d.vtsSize)),
+      vtsPos: normalizeVtsPos(s.vtsPos),
+      vtsHotkey: str(s.vtsHotkey, 64, "").trim(),
       text: str(s.text, 80, d.text),
       parts,
       custom,
@@ -267,7 +299,7 @@
     return out;
   }
 
-  const api = { KINDS, SCENES, SCENE_ORDER, LAYOUTS, TRANSITIONS, VTS_POS, FONTS, MOTIFS, SLOTS, TEXT_SLOTS, SAMPLE_CHARA, defaultBrand, normalizeBrand, newShow, normalizeShow, defaultLive, normalizeLive, defaultSlots, slotsFor, defaultScene };
+  const api = { KINDS, SCENES, SCENE_ORDER, LAYOUTS, TRANSITIONS, VTS_POS, VTS_PRESETS, vtsTarget, normalizeVtsPos, FONTS, MOTIFS, SLOTS, TEXT_SLOTS, SAMPLE_CHARA, defaultBrand, normalizeBrand, newShow, normalizeShow, defaultLive, normalizeLive, defaultSlots, slotsFor, defaultScene };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.V2Model = api;
 })(typeof window !== "undefined" ? window : globalThis);

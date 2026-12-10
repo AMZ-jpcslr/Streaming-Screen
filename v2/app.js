@@ -271,8 +271,19 @@
    <div class="settings">
     <div class="card"><span class="lbl">長さ</span><div class="row"><input class="field num" type="number" min="0" max="600" value="${sc.minutes}" style="width:90px" oninput="V2.sc('minutes',Math.max(0,Number(this.value)||0))"><span class="muted">分（0 = 必要なときだけ）</span></div></div>
     <div class="card"><span class="lbl">切り替えの演出</span><div class="seg">${Object.entries(M.TRANSITIONS).map(([k, l]) => `<button class="${sc.transition === k ? "on" : ""}" onclick="V2.sc('transition','${k}')">${l}</button>`).join("")}</div></div>
-    <div class="card"><span class="lbl">VTube Studio の立ち位置</span><div class="seg">${Object.entries(M.VTS_POS).map(([k, l]) => `<button class="${sc.vts === k ? "on" : ""}" onclick="V2.sc('vts','${k}')">${l}</button>`).join("")}</div></div>
+    ${vtsSceneCard(sc)}
    </div>`;
+  }
+  // VTube Studio settings of one scene: where the model stands, its size and a
+  // hotkey (background, item scene...) to press when the scene goes on air.
+  function vtsSceneCard(sc) {
+    const pos = Object.entries(M.VTS_POS).filter(([k]) => k !== "custom" || sc.vtsPos);
+    return `<div class="card vtscard"><span class="lbl">VTube Studio（このシーンに切り替えたとき）</span>
+     <div class="seg">${pos.map(([k, l]) => `<button class="${sc.vts === k ? "on" : ""}" onclick="V2.sc('vts','${k}')">${l}</button>`).join("")}</div>
+     ${["left", "center", "right"].includes(sc.vts) ? `<label class="row" style="gap:10px"><span class="muted" style="white-space:nowrap">大きさ</span><input type="range" min="-100" max="100" value="${sc.vtsSize}" style="flex:1" oninput="this.nextElementSibling.textContent=this.value" onchange="V2.sc('vtsSize',Number(this.value))"><span class="num muted" style="width:34px;text-align:right">${sc.vtsSize}</span></label>` : ""}
+     ${sc.vts === "custom" && sc.vtsPos ? `<span class="muted">本番卓で記録した位置（横 ${sc.vtsPos.x} / 縦 ${sc.vtsPos.y} / 大きさ ${sc.vtsPos.size}）</span>` : `<span class="muted">本番卓の「この位置をシーンに記録」で、自分で動かした位置も使えます</span>`}
+     <label class="row" style="gap:10px"><span class="muted" style="white-space:nowrap">同時に押すホットキー</span><input class="field" style="flex:1" maxlength="64" value="${esc(sc.vtsHotkey)}" placeholder="例：背景_夜（VTube Studio のホットキー名）" onchange="V2.sc('vtsHotkey',this.value.trim())"></label>
+    </div>`;
   }
   function easyPanel(s, sc) {
     const slots = M.defaultSlots(sc.key, sc.layout, s.kind);
@@ -405,13 +416,40 @@
     <div class="box"><div class="lab">お知らせ帯に流す</div><div class="row" style="margin-top:8px"><input class="field" id="noticeIn" maxlength="80" placeholder="次回 12/14 21:00〜" value="${esc(live.notice)}" onkeydown="if(event.key==='Enter')V2.notice(this.value)"><button class="btn sm shu" onclick="V2.notice(document.getElementById('noticeIn').value)" title="流す">${I("send")}</button></div>
      <div class="row wrap" style="margin-top:10px;gap:6px">${s.notices.map((n, i) => `<button class="chip" onclick="V2.noticeAt(${i})">${esc(n)}</button>`).join("")}</div>
      ${live.notice ? `<button class="btn sm" style="margin-top:10px" onclick="V2.notice('')">${I("x")}お知らせを消す</button>` : ""}</div>
-    <div class="box hide-m"><div class="lab">VTube Studio の表情</div>
-     ${vts.ok ? `<div class="row wrap" style="margin-top:10px;gap:6px">${vts.hotkeys.length ? vts.hotkeys.map((h) => `<button class="chip ${live.expression === h.name ? "on" : ""}" onclick="V2.vtsHotkey('${esc(h.id)}','${esc(h.name)}')">${esc(h.name)}</button>`).join("") : `<span class="lab">モデルにホットキーがありません</span>`}</div>` : `<p class="lab" style="line-height:1.7;margin:8px 0 0">このPCで VTube Studio を起動し、設定で「API を有効」にしてから上の「VTS つなぐ」を押してください（初回は VTube Studio 側で許可が必要です）。</p>`}
-    </div>
+    ${vtsDesk(s, live)}
    </aside>
   </div></main>`
     );
   };
+  const VTS_TABS = { pos: "位置", face: "表情", model: "モデル", bg: "背景", item: "アイテム" };
+  const BG_TYPES = ["ChangeBackground"];
+  const FACE_TYPES = ["ToggleExpression", "RemoveAllExpressions", "TriggerAnimation", "ChangeIdleAnimation"];
+  function vtsDesk(s, live) {
+    if (!vts.ok)
+      return `<div class="box hide-m vtsbox"><div class="lab">VTube Studio</div><p class="lab" style="line-height:1.7;margin:8px 0 0">このPCで VTube Studio を起動し、設定で「API を有効」にしてから上の「VTS つなぐ」を押してください（初回は VTube Studio 側で許可が必要です）。つなぐと、モデルの位置・大きさ、表情、モデル・背景の切り替え、アイテムをここから操作できます。</p></div>`;
+    const tab = S.ui.vtsTab || "pos";
+    const sc = sceneOf(s, live.scene);
+    const p = vts.pos;
+    const hk = (types, other) => vts.hotkeys.filter((h) => (other ? !types.includes(h.type) && !BG_TYPES.includes(h.type) && !FACE_TYPES.includes(h.type) : types.includes(h.type)));
+    const chips = (list, empty) => (list.length ? `<div class="row wrap" style="gap:6px">${list.map((h) => `<button class="chip ${live.expression === h.name ? "on" : ""}" onclick="V2.vtsHotkey('${esc(h.id)}','${esc(h.name)}')">${esc(h.name)}</button>`).join("")}</div>` : `<span class="lab">${empty}</span>`);
+    let body = "";
+    if (tab === "pos")
+      body = `<div class="row" style="gap:6px;flex-wrap:wrap">${["left", "center", "right", "hidden"].map((k) => `<button class="chip" onclick="V2.vtsPreset('${k}')">${M.VTS_POS[k]}</button>`).join("")}<button class="chip" onclick="V2.vtsSceneNow()">シーンの設定に戻す</button></div>
+       <div class="vtspad"><span></span><button class="chip" onclick="V2.vtsNudge(0,0.05)">↑</button><span></span><button class="chip" onclick="V2.vtsNudge(-0.05,0)">←</button><button class="chip" onclick="V2.vtsRead()">今の位置</button><button class="chip" onclick="V2.vtsNudge(0.05,0)">→</button><span></span><button class="chip" onclick="V2.vtsNudge(0,-0.05)">↓</button><span></span></div>
+       <label class="vtsrow"><span>大きさ</span><input type="range" min="-100" max="100" value="${Math.round(p.size)}" onchange="V2.vtsSet({size:Number(this.value)})"><b class="num">${Math.round(p.size)}</b></label>
+       <label class="vtsrow"><span>回転</span><input type="range" min="-180" max="180" value="${Math.round(p.rot)}" onchange="V2.vtsSet({rot:Number(this.value)})"><b class="num">${Math.round(p.rot)}°</b></label>
+       <div class="row wrap" style="gap:6px"><button class="btn sm" onclick="V2.vtsSave()">この位置を「${esc(sc.label)}」に記録</button></div>
+       <label class="row" style="gap:8px;margin-top:2px"><input type="checkbox" ${vts.auto ? "checked" : ""} onchange="V2.vtsAuto(this.checked)"><span class="lab" style="font-weight:700">シーンを切り替えたらモデルも動かす</span></label>`;
+    if (tab === "face") body = `${chips(hk(FACE_TYPES), "表情のホットキーがありません")}${vts.expressions.length ? `<div class="lab" style="margin-top:4px">表情ファイル（オン・オフ）</div><div class="row wrap" style="gap:6px">${vts.expressions.map((x) => `<button class="chip ${x.active ? "on" : ""}" onclick="V2.vtsExpr('${esc(x.file)}',${!x.active})">${esc(x.name)}</button>`).join("")}</div>` : ""}${hk([], true).length ? `<div class="lab" style="margin-top:4px">そのほかのホットキー</div>${chips(hk([], true), "")}` : ""}`;
+    if (tab === "model") body = vts.models.length ? `<div class="col" style="gap:6px">${vts.models.map((m) => `<button class="vtsitem ${m.modelLoaded ? "on" : ""}" onclick="V2.vtsModel('${esc(m.modelID)}')" ${m.modelLoaded ? "disabled" : ""}><b>${esc(m.modelName)}</b><span class="lab">${m.modelLoaded ? "表示中" : "切り替える"}</span></button>`).join("")}</div><span class="lab">切り替えは2秒に1回までです</span>` : `<span class="lab">モデルが見つかりません</span>`;
+    if (tab === "bg") body = `${chips(hk(BG_TYPES), "背景のホットキーがありません。VTube Studio で「背景を変える」ホットキーを作ると、ここに並びます")}`;
+    if (tab === "item")
+      body = `<div class="lab">画面に出ているアイテム</div>${vts.items.length ? `<div class="col" style="gap:6px">${vts.items.map((it) => `<div class="vtsitem"><b>${esc(it.fileName)}</b><button class="btn sm" onclick="V2.vtsItemOff('${esc(it.instanceID)}')">消す</button></div>`).join("")}<button class="btn sm" onclick="V2.vtsItemOff('')">ぜんぶ消す</button></div>` : `<span class="lab">ありません</span>`}
+       <div class="lab" style="margin-top:6px">出せるアイテム</div>${vts.itemFiles.length ? `<div class="row wrap" style="gap:6px">${vts.itemFiles.map((f) => `<button class="chip" onclick="V2.vtsItemOn('${esc(f.fileName)}')">${esc(f.fileName)}</button>`).join("")}</div>` : `<button class="btn sm" onclick="V2.vtsItemFiles()">アイテムの一覧を読み込む</button>`}`;
+    return `<div class="box hide-m vtsbox"><div class="row"><span class="lab">VTube Studio</span><span class="spacer"></span><span class="lab">${esc(vts.modelName)}</span></div>
+     <div class="vtstabs">${Object.entries(VTS_TABS).map(([k, l]) => `<button class="${tab === k ? "on" : ""}" onclick="V2.vtsTab('${k}')">${l}</button>`).join("")}</div>
+     <div class="col" style="gap:10px">${body}</div></div>`;
+  }
   const nextKey = (s, key) => {
     const list = onScenes(s).map((x) => x.key);
     const i = list.indexOf(key);
@@ -467,9 +505,12 @@
   }
 
   // VTube Studio public API (ws://localhost:8001), used from the desk's browser.
-  const vts = { ok: false, ws: null, hotkeys: [], pending: {} };
+  // Only the PC that runs VTube Studio connects; a scene switch made from the
+  // phone reaches this desk over SSE and moves the model from here.
+  const vts = { ok: false, ws: null, hotkeys: [], models: [], expressions: [], items: [], itemFiles: [], modelName: "", pos: { x: 0, y: 0, size: 0, rot: 0 }, pending: {}, auto: localStorage.getItem("v2vtsAuto") !== "0", scene: null };
   function vtsSend(type, data = {}) {
     return new Promise((resolve, reject) => {
+      if (!vts.ws || vts.ws.readyState !== 1) return reject(new Error("VTube Studio につながっていません"));
       const id = Math.random().toString(36).slice(2);
       vts.pending[id] = { resolve, reject };
       vts.ws.send(JSON.stringify({ apiName: "VTubeStudioPublicAPI", apiVersion: "1.0", requestID: id, messageType: type, data }));
@@ -477,17 +518,18 @@
     });
   }
   async function vtsConnect() {
-    if (vts.ok) return toast("VTube Studio に接続済みです");
+    if (vts.ok) return vtsRefresh().then(() => toast("VTube Studio の情報を読み直しました"));
     const plugin = { pluginName: "Streaming Screen", pluginDeveloper: "Streaming Screen" };
     try {
-      vts.ws = new WebSocket("ws://localhost:8001");
+      vts.ws = new WebSocket(window.V2_VTS_URL || "ws://localhost:8001");
       await new Promise((res, rej) => ((vts.ws.onopen = res), (vts.ws.onerror = () => rej(new Error("VTube Studio が見つかりません（API を有効にしてください）")))));
       vts.ws.onmessage = (e) => {
         const m = JSON.parse(e.data);
+        if (m.messageType === "ModelLoadedEvent" || m.messageType === "ModelMovedEvent") return vtsEvent(m);
         const p = vts.pending[m.requestID];
         if (!p) return;
         delete vts.pending[m.requestID];
-        m.messageType === "APIError" ? p.reject(new Error(m.data.message)) : p.resolve(m.data);
+        m.messageType === "APIError" ? p.reject(new Error(vtsError(m.data))) : p.resolve(m.data);
       };
       vts.ws.onclose = () => ((vts.ok = false), render());
       let token = localStorage.getItem("v2vtsToken");
@@ -501,15 +543,69 @@
         localStorage.removeItem("v2vtsToken");
         throw new Error("VTube Studio の認証に失敗しました。もう一度押してください");
       }
-      const hk = await vtsSend("HotkeysInCurrentModelRequest");
-      vts.hotkeys = (hk.availableHotkeys || []).map((h) => ({ id: h.hotkeyID, name: h.name || h.type }));
       vts.ok = true;
+      await vtsRefresh();
+      // follow model changes and moves made inside VTube Studio itself
+      vtsSend("EventSubscriptionRequest", { eventName: "ModelLoadedEvent", subscribe: true }).catch(() => {});
+      vts.scene = cur()?.live.scene || null;
       toast("VTube Studio につながりました");
       render();
     } catch (e) {
+      vts.ok = false;
       vts.ws?.close();
       toast(e.message);
     }
+  }
+  function vtsError(d) {
+    const map = { 8: "モデルが読み込まれていません", 153: "モデルの切り替えは2秒に1回までです", 351: "このアイテムは今は出せません", 352: "アイテムが多すぎます" };
+    return map[d?.errorID] || d?.message || "VTube Studio でエラーが起きました";
+  }
+  function vtsEvent(m) {
+    if (m.messageType === "ModelLoadedEvent") vtsRefresh().then(render);
+  }
+  async function vtsRefresh() {
+    const [cm, hk, am, ex, it] = await Promise.all([
+      vtsSend("CurrentModelRequest"),
+      vtsSend("HotkeysInCurrentModelRequest"),
+      vtsSend("AvailableModelsRequest"),
+      vtsSend("ExpressionStateRequest", { details: false }).catch(() => ({ expressions: [] })),
+      vtsSend("ItemListRequest", { includeAvailableSpots: false, includeItemInstancesInScene: true, includeAvailableItemFiles: false }).catch(() => ({ itemInstancesInScene: [] })),
+    ]);
+    vts.modelName = cm.modelLoaded ? cm.modelName : "モデルなし";
+    const mp = cm.modelPosition || {};
+    vts.pos = { x: mp.positionX || 0, y: mp.positionY || 0, size: mp.size || 0, rot: mp.rotation > 180 ? mp.rotation - 360 : mp.rotation || 0 };
+    vts.hotkeys = (hk.availableHotkeys || []).map((h) => ({ id: h.hotkeyID, name: h.name || h.file || h.type, type: h.type }));
+    vts.models = am.availableModels || [];
+    vts.expressions = (ex.expressions || []).map((x) => ({ name: x.name, file: x.file, active: x.active }));
+    vts.items = it.itemInstancesInScene || [];
+  }
+  async function vtsMove(t, seconds = 0.6) {
+    const d = { timeInSeconds: seconds, valuesAreRelativeToModel: false };
+    if (t.x != null) d.positionX = t.x;
+    if (t.y != null) d.positionY = t.y;
+    if (t.size != null) d.size = t.size;
+    if (t.rot != null) d.rotation = t.rot;
+    await vtsSend("MoveModelRequest", d);
+    Object.assign(vts.pos, t);
+  }
+  const vtsHotkeyByName = (name) => vts.hotkeys.find((h) => h.name.toLowerCase() === name.toLowerCase());
+  // Called on every desk render: when the on-air scene changed (from this PC
+  // or the phone), move the model and press the scene's hotkey.
+  function vtsFollow(s) {
+    if (!vts.ok || !s) return;
+    const key = s.live.scene;
+    if (vts.scene === key) return;
+    vts.scene = key;
+    if (!vts.auto) return;
+    const sc = sceneOf(s, key);
+    const t = M.vtsTarget(sc);
+    const jobs = [];
+    if (t) jobs.push(vtsMove(t, sc.vts === "hidden" ? 0.4 : 0.8));
+    if (sc.vtsHotkey) {
+      const h = vtsHotkeyByName(sc.vtsHotkey);
+      jobs.push(h ? vtsSend("HotkeyTriggerRequest", { hotkeyID: h.id }) : Promise.reject(new Error(`ホットキー「${sc.vtsHotkey}」が VTube Studio に見つかりません`)));
+    }
+    Promise.all(jobs).then(() => document.querySelector(".vtsbox") && render(), (e) => toast(e.message));
   }
 
   function notFound() {
@@ -916,7 +1012,91 @@
         toast(e.message);
       }
     },
+    vtsTab(k) {
+      S.ui.vtsTab = k;
+      render();
+      if (k === "face" || k === "item") vtsRefresh().then(render, (e) => toast(e.message));
+    },
+    vtsAuto(on) {
+      vts.auto = on;
+      localStorage.setItem("v2vtsAuto", on ? "1" : "0");
+    },
+    vtsPreset(k) {
+      const p = M.VTS_PRESETS[k];
+      vtsCall(() => vtsMove(k === "hidden" ? p : { x: p.x, y: p.y }));
+    },
+    vtsSceneNow() {
+      const t = M.vtsTarget(sceneOf(cur(), cur().live.scene));
+      if (!t) return toast("このシーンは位置を変えない設定です");
+      vtsCall(() => vtsMove(t));
+    },
+    vtsNudge(dx, dy) {
+      vtsCall(() => vtsMove({ x: Math.round((vts.pos.x + dx) * 1000) / 1000, y: Math.round((vts.pos.y + dy) * 1000) / 1000 }, 0.15));
+    },
+    vtsSet(t) {
+      vtsCall(() => vtsMove(t, 0.3));
+    },
+    vtsRead() {
+      vtsCall(vtsRefresh);
+    },
+    async vtsSave() {
+      const s = cur();
+      try {
+        await vtsRefresh();
+        const sc = sceneOf(s, s.live.scene);
+        sc.vts = "custom";
+        sc.vtsPos = M.normalizeVtsPos(vts.pos);
+        saveShow(s, true);
+        toast(`「${sc.label}」に今の位置を記録しました`);
+        render();
+      } catch (e) {
+        toast(e.message);
+      }
+    },
+    vtsModel(id) {
+      vtsCall(async () => {
+        await vtsSend("ModelLoadRequest", { modelID: id });
+        toast("モデルを切り替えています");
+        await new Promise((r) => setTimeout(r, 1500));
+        await vtsRefresh();
+      });
+    },
+    vtsExpr(file, on) {
+      vtsCall(async () => {
+        await vtsSend("ExpressionActivationRequest", { expressionFile: file, active: on, fadeTime: 0.25 });
+        await vtsRefresh();
+      });
+    },
+    vtsItemFiles() {
+      vtsCall(async () => {
+        const r = await vtsSend("ItemListRequest", { includeAvailableSpots: false, includeItemInstancesInScene: true, includeAvailableItemFiles: true });
+        vts.itemFiles = r.availableItemFiles || [];
+        vts.items = r.itemInstancesInScene || [];
+        if (!vts.itemFiles.length) toast("VTube Studio の Items フォルダにアイテムがありません");
+      });
+    },
+    vtsItemOn(file) {
+      vtsCall(async () => {
+        await vtsSend("ItemLoadRequest", { fileName: file, positionX: 0, positionY: 0.5, size: 0.32, rotation: 0, fadeTime: 0.3, order: 1, failIfOrderTaken: false, smoothing: 0, censored: false, flipped: false, locked: false, unloadWhenPluginDisconnects: false });
+        await vtsRefresh();
+      });
+    },
+    vtsItemOff(id) {
+      vtsCall(async () => {
+        await vtsSend("ItemUnloadRequest", id ? { unloadAllInScene: false, unloadAllLoadedByThisPlugin: false, allowUnloadingItemsLoadedByUserOrOtherPlugins: true, instanceIDs: [id], fileNames: [] } : { unloadAllInScene: true });
+        await vtsRefresh();
+      });
+    },
   };
+
+  async function vtsCall(fn) {
+    try {
+      await fn();
+      render();
+    } catch (e) {
+      toast(e.message);
+    }
+  }
 
   // Dominant, saturated colors of the character art (for the palette).
   function palette(img) {
@@ -986,6 +1166,7 @@
       }
     }
     fitStages();
+    if (r.name === "live") vtsFollow(cur());
     if (r.name === "studio" && S.ui.mode === "pro") wireCanvas();
   }
   function renderSoon(ms = 250) {
