@@ -316,3 +316,5 @@ textarea.field{height:auto;padding:10px 13px;line-height:1.6;resize:vertical}
 .myparts .pthumb{width:64px;height:48px;border-radius:8px;flex:none;overflow:hidden;display:grid;place-items:center;font-size:22px;background:repeating-conic-gradient(#e6ded0 0% 25%,#f4efe6 0% 50%) 0 0/12px 12px}
 .myparts .pthumb img,.myparts .pthumb video{width:100%;height:100%;object-fit:contain}
 .field.sm{height:32px;font-size:13px;padding:0 10px}
+.myparts .autotag{align-self:flex-start;font-size:11px;padding:1px 8px;border-radius:999px;background:var(--accent-soft,#efe6d6);color:var(--ink,#333)}
+.part .autorow{font-size:12.5px;color:var(--muted,#666)}

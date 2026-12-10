@@ -134,7 +134,7 @@ module.exports = function mountV2(app, { db, hub, requireUser, currentUser, gues
   app.post("/api/v2/shows", requireUser, express.json({ limit: "64kb" }), (req, res) => {
     if (store.count(req.user.id) >= MAX_SHOWS) return res.status(400).json({ error: `番組は${MAX_SHOWS}個までです` });
     const src = req.body?.copyFrom ? store.show(req.user.id, req.body.copyFrom) : null;
-    const data = src ? { ...src.data, title: `${src.data.title}（コピー）` } : M.newShow(req.body || {});
+    const data = src ? { ...src.data, title: `${src.data.title}（コピー）` } : M.newShow(req.body || {}, brandOf(req.user.id));
     res.json(out(store.create(req.user.id, M.normalizeShow(data))));
   });
   app.put("/api/v2/shows/:id", requireUser, own, express.json({ limit: "128kb" }), (req, res) => {
