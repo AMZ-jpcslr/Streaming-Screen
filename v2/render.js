@@ -72,6 +72,15 @@
       return `<div class="glass" style="position:absolute;inset:0;border-radius:${b.vertical ? 28 : b.h / 2}px"></div><div class="head ${b.vertical ? "vert" : ""}" style="position:absolute;inset:0;display:flex;align-items:center;${b.vertical ? "justify-content:center;" : ""}padding:0 ${b.h * 0.45}px;font-size:${fs}px;white-space:nowrap;overflow:hidden">${icon} ${esc(text)}</div>`;
     },
     chara(b, ctx) {
+      if (ctx.scene.chara === "vts") {
+        // The model comes from OBS's VTube Studio capture: never drawn in the output.
+        if (!ctx.preview) return "";
+        const real = ctx.brand.vtsImage;
+        const img = real || ctx.brand.character;
+        const ghost = img ? `<div class="chara" style="position:absolute;inset:0;opacity:${real ? 0.6 : 0.32};${real ? "" : "filter:grayscale(1) brightness(1.6);"}background-image:url('${esc(img)}')"></div>` : "";
+        const hidden = ctx.scene.vts === "hidden";
+        return `${hidden ? "" : ghost}<div style="position:absolute;inset:0;border:4px dashed #ffffff88;border-radius:24px"></div><div style="position:absolute;left:50%;top:${hidden ? "50%" : "24px"};transform:translateX(-50%)${hidden ? " translateY(-50%)" : ""};background:#000b;color:#fff;font:700 26px var(--fb);padding:10px 22px;border-radius:999px;white-space:nowrap">🎥 ${hidden ? "VTube Studio のモデルは隠す" : "VTube Studio のモデル（OBSで重なる）"}</div>`;
+      }
       if (!ctx.brand.character) return ctx.preview ? `<div style="position:absolute;inset:0;border:3px dashed #ffffff55;border-radius:20px;display:grid;place-items:center;font:700 30px var(--fb);color:#ffffffaa">立ち絵（ブランドで設定）</div>` : "";
       return `<div class="chara" style="position:absolute;inset:0;background-image:url('${esc(ctx.brand.character)}')"></div>`;
     },

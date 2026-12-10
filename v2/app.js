@@ -97,7 +97,7 @@
       ["brand", "ブランド", "#/brand"],
       ["live", "本番卓", s ? `#/live/${s.id}` : "#/new"],
     ];
-    return `<nav class="nav"><a href="#/" class="logo" style="padding:0;width:42px">${I("logo")}</a>${items.map(([k, l, h]) => `<a href="${h}" class="${k === on ? "on" : ""}">${I(k)}<span>${l}</span></a>`).join("")}<div class="sp"></div><a href="/studio/legacy" title="以前のエディター（YouTube連携もここ）">${I("gear")}<span style="font-size:10px">旧版</span></a><div class="me" style="background-image:${S.brand.character ? `url('${esc(S.brand.character)}')` : "none"}"></div></nav>`;
+    return `<nav class="nav"><a href="#/" class="logo" style="padding:0;width:42px">${I("logo")}</a>${items.map(([k, l, h]) => `<a href="${h}" class="${k === on ? "on" : ""}">${I(k)}<span>${l}</span></a>`).join("")}<div class="sp"></div><button class="help" onclick="V2.tour()" title="この画面の使い方をもう一度見る"><b>?</b><span>使い方</span></button><a href="/studio/legacy" title="以前のエディター（YouTube連携もここ）">${I("gear")}<span style="font-size:10px">旧版</span></a><div class="me" style="background-image:${S.brand.character ? `url('${esc(S.brand.character)}')` : "none"}"></div></nav>`;
   };
   function nextShow() {
     const now = Date.now();
@@ -241,7 +241,7 @@
   <div class="stop"><a class="btn sm ghost" href="#/">${I("back")}</a><input class="title" value="${esc(s.title)}" maxlength="60" oninput="V2.set('title',this.value)">${kindTag(s.kind)}
    <div class="seg" style="margin-left:10px"><button class="${pro ? "" : "on"}" onclick="V2.mode('easy')">かんたん</button><button class="${pro ? "on" : ""}" onclick="V2.mode('pro')">こだわり</button></div>
    <span class="spacer"></span><span id="saved" class="muted" style="font-weight:700;white-space:nowrap">保存済み</span>
-   <button class="btn sm" onclick="V2.copyUrl(${s.id})">${I("copy")}OBS用URL</button><a class="btn sm shu" href="#/live/${s.id}">${I("live")}本番卓へ</a></div>
+   <button class="btn sm ai" data-tour="preview" onclick="V2.preview()">${I("eye")}本番の見え方</button><button class="btn sm" onclick="V2.copyUrl(${s.id})">${I("copy")}OBS用URL</button><a class="btn sm shu" href="#/live/${s.id}">${I("live")}本番卓へ</a></div>
   <div class="sbody">
    <aside class="ros"><div class="lbl">番組の進行</div>
     ${s.scenes.map((x, i) => `<div class="sc ${x.key === sc.key ? "on" : ""} ${x.on ? "" : "off"}" onclick="V2.pick('${x.key}')"><span class="dot">${i + 1}</span><div style="flex:1;min-width:0"><b>${esc(x.label)}</b><div class="muted">${x.minutes ? x.minutes + "分" : "必要なとき"}</div></div><input type="checkbox" title="この番組で使う" ${x.on ? "checked" : ""} onclick="event.stopPropagation();V2.sceneOn('${x.key}',this.checked)"></div>`).join("")}
@@ -285,10 +285,16 @@
      <label class="row" style="gap:10px"><span class="muted" style="white-space:nowrap">同時に押すホットキー</span><input class="field" style="flex:1" maxlength="64" value="${esc(sc.vtsHotkey)}" placeholder="例：背景_夜（VTube Studio のホットキー名）" onchange="V2.sc('vtsHotkey',this.value.trim())"></label>
     </div>`;
   }
+  // The 立ち絵 slot: brand image (drawn in OBS) or the VTube Studio model
+  // (captured by OBS; the studio only shows where it will stand).
+  function charaChoice(sc) {
+    return `<div class="charamode" data-tour="chara"><div class="seg">${Object.entries(M.CHARA_MODES).map(([k, l]) => `<button class="${sc.chara === k ? "on" : ""}" onclick="V2.sc('chara','${k}')">${l}</button>`).join("")}</div>
+     <p class="muted">${sc.chara === "vts" ? "OBSでキャプチャした VTube Studio のモデルが映ります。スタジオの薄い立ち絵は<b>位置の目安</b>で、OBSには出ません。モデルの位置は下の「VTube Studio」で決めます。" : "ブランドキットの立ち絵の画像がOBSにそのまま映ります。VTube Studio のモデルも出すと二重になるので、モデルは「隠す」がおすすめです。"}</p></div>`;
+  }
   function easyPanel(s, sc) {
     const slots = M.defaultSlots(sc.key, sc.layout, s.kind);
     return `<div><h3>このシーンのパーツ</h3><p class="muted" style="margin:4px 0 10px">枠に入れる中身は番組の内容から自動で入ります</p>
-    <div class="col" style="gap:8px">${Object.keys(slots).map((k) => `<label class="part"><input type="checkbox" ${sc.parts[k] === false ? "" : "checked"} onchange="V2.part('${k}',this.checked)"><b style="flex:1">${M.SLOTS[k]}</b></label>`).join("")}</div></div>
+    <div class="col" style="gap:8px">${Object.keys(slots).map((k) => `<label class="part"><input type="checkbox" ${sc.parts[k] === false ? "" : "checked"} onchange="V2.part('${k}',this.checked)"><b style="flex:1">${M.SLOTS[k]}</b></label>${k === "chara" && sc.parts.chara !== false ? charaChoice(sc) : ""}`).join("")}</div></div>
    ${["wait", "brb", "end"].includes(sc.key) ? `<label><span class="lbl">大きな文字</span><textarea class="field" rows="2" maxlength="80" oninput="V2.sc('text',this.value)">${esc(sc.text)}</textarea></label>` : ""}
    <div class="col"><h3>番組の中身</h3>
     <label><span class="lbl">開始日時</span><input class="field" type="datetime-local" value="${toLocalInput(s.startAt)}" onchange="V2.set('startAt',new Date(this.value).toISOString())"></label>
@@ -358,6 +364,12 @@
      <button class="btn sm" onclick="V2.brand('character','${M.SAMPLE_CHARA}')">見本に戻す</button><button class="btn sm ghost" onclick="V2.brand('character','')">立ち絵なし</button></div>
     <p class="muted" style="margin:0">背景を透過したPNGがおすすめです（10MBまで）。</p>
     <label><span class="lbl">VTube Studio のモデル名（メモ）</span><input class="field" value="${esc(b.vtsModel)}" maxlength="60" oninput="V2.brand('vtsModel',this.value)" placeholder="例：ゆきの_v2"></label>
+    <div class="vtsimg" data-tour="vtsimg"><span class="lbl">VTube Studio のモデルの見た目（スタジオの目安用）</span>
+     <div class="row" style="gap:12px;align-items:flex-start"><div class="vtsthumb">${b.vtsImage ? `<img src="${esc(b.vtsImage)}" alt="">` : "未設定"}</div>
+      <div class="col" style="gap:6px;flex:1"><button class="btn sm ai" onclick="V2.vtsGrab()">${I("vts")}VTube Studio の画面から取り込む</button>
+       <label class="btn sm">${I("up")}画像ファイルから<input type="file" accept="image/png,image/jpeg,image/webp" hidden onchange="V2.vtsUpload(this.files[0])"></label>
+       ${b.vtsImage ? `<button class="btn sm ghost" onclick="V2.brand('vtsImage','')">${I("x")}消す</button>` : ""}</div></div>
+     <p class="muted" style="margin:6px 0 0;line-height:1.6">「VTube Studio のモデル」を映すシーンで、スタジオと「本番の見え方」に薄く表示します（OBSには映りません）。VTube Studio の背景を単色（グリーンバックなど）にしてから取り込むと、背景を自動で消して切り抜きます。</p></div>
    </section>
    <section class="card col"><div class="row"><h3 class="h2" style="font-size:18px">色</h3><span class="spacer"></span><button class="btn sm" onclick="V2.extract()" ${b.character ? "" : "disabled"}>${I("sparkle")}立ち絵から色を拾う</button></div>
     <div class="sw">${[["main", "メイン"], ["accent", "アクセント"], ["sub", "サブ"], ["night", "背景"]].map(([k, l]) => `<label>${l}<input type="color" value="${b.colors[k]}" oninput="V2.color('${k}',this.value)"></label>`).join("")}</div>
@@ -691,8 +703,350 @@
     render();
   }
 
+  // ---------- first-visit tutorial (one per screen, replay from the nav) ----------
+  // Steps point at real elements; a step whose element is missing or hidden
+  // (other mode, phone width) is skipped, so tours never point at nothing.
+  const TOURS = {
+    home: [
+      [null, "Streaming Screen へようこそ", "配信の「番組」をつくると、待機からエンディングまでの配信画面が一式そろいます。ここでは画面の見かたを順に案内します。"],
+      [".hero", "次の配信", "いちばん近い番組です。並んでいるサムネイルが番組の段取り（シーン）で、クリックするとそのシーンをスタジオで編集できます。"],
+      ['.hero button[onclick^="V2.copyUrl"]', "OBS用URL", "このURLをOBSの「ブラウザ」ソースに貼ります（幅1920・高さ1080）。1本のURLで、全シーンが本番卓から切り替わります。"],
+      [".hero .btn.shu", "本番卓", "配信中はここを開いて、シーンの切り替えやお知らせを操作します。"],
+      [".types", "新しい番組をつくる", "配信の種類を選ぶと、その種類に合った画面がまとめてできあがります。"],
+      ['a.card[href="#/brand"]', "ブランドキット", "チャンネル名・立ち絵・色・フォントを決める場所です。ここを変えると、すべての番組の見た目が変わります。"],
+      [".nav .help", "いつでも見直せます", "この「使い方」を押すと、いま開いている画面の案内をもう一度表示します。"],
+    ],
+    new: [
+      [".kinds", "配信の種類", "雑談・歌枠・ゲーム実況など。種類によってシーンの配置やパーツ（セトリ、ゲーム枠など）が変わります。"],
+      [".form .field", "番組の中身を入力", "タイトルや開始日時を入れると、待機画面のカウントダウンなどに自動で入ります。あとからスタジオでも変えられます。"],
+      [".wiz .pv", "できあがりのプレビュー", "入力した内容で、各シーンがどう見えるかをその場で確認できます。"],
+      [".form .btn.shu", "番組をつくる", "押すと番組ができて、スタジオで細かく仕上げられます。"],
+    ],
+    studio: [
+      [".ros", "番組の進行", "シーンの一覧です。クリックで編集するシーンを選び、チェックを外したシーンは本番卓に出ません。"],
+      [".mainstage, #canvas", "ステージ", "選んだシーンのプレビューです。破線の枠や「VTube Studio のモデル」の表示は編集用の目安で、OBSには映りません。"],
+      [".layouts", "配置のパターン", "立ち絵の位置やゲーム画面の大きさなど、配置をワンクリックで変えられます。"],
+      [".panel", "パーツと番組の中身", "このシーンに出すパーツを選び、セトリや次回の配信などの中身を入力します。"],
+      ["[data-tour=chara]", "立ち絵の場所に映すもの", "「立ち絵の画像」はブランドキットの画像がそのままOBSに映ります。「VTube Studio のモデル」を選ぶと、OBSでキャプチャしたモデルが映り、スタジオの薄い立ち絵は位置の目安になります。"],
+      [".vtscard", "VTube Studio の位置", "このシーンに切り替えたとき、モデルをどこに動かすか（左・中央・右・隠す）と大きさを決めます。本番卓で VTube Studio につなぐと自動で動きます。"],
+      [".stop .seg", "かんたん／こだわり", "「こだわり」に切り替えると、パーツをドラッグして自由に配置できます。"],
+      ["[data-tour=preview]", "本番の見え方", "OBSに実際に映る画面を、シーンの順番と切り替えの演出つきで確認できます。"],
+    ],
+    brand: [
+      [".charaPrev", "立ち絵", "待機やエンディングなどに映す立ち絵の画像です。背景を透過したPNGがおすすめです。VTube Studio のモデルを映すシーンでは、位置の目安としてだけ使われます。"],
+      ["[data-tour=vtsimg]", "VTube Studio のモデルの見た目", "VTube Studio の画面を一度取り込むと、スタジオの目安の立ち絵が実際のモデルの見た目になります。"],
+      [".sw", "色", "メイン・アクセント・サブ・背景の4色で、すべての画面の色が決まります。「立ち絵から色を拾う」もできます。"],
+      [".brand select.field", "文字", "見出し・本文・数字のフォントを選びます。"],
+      [".brand .grid2", "この見た目でできる画面", "変更はすぐここに反映され、保存も自動です。"],
+    ],
+    live: [
+      [".pgm", "いま映っている画面", "OBSに出ている画面と同じものです。"],
+      [".pvwbox", "次に出す画面", "次に映すシーンを確認できます。スペースキーか下のボタンで映します。"],
+      [".scenesw", "シーンを切り替える", "クリックか数字キー1〜5ですぐ切り替わります。右クリックで「次に出す」に入れられます。"],
+      ["#outs", "OBSの接続", "OBSのブラウザソースがつながっていると「出力中」になります。"],
+      ["#vtsPill", "VTube Studio につなぐ", "このPCで VTube Studio の API を有効にしてから押すと、シーンの切り替えに合わせてモデルが動きます。"],
+      ["#noticeIn", "お知らせ帯", "文字を入れて送ると、画面の下にお知らせが流れます。定型文は1タップで流せます。"],
+    ],
+  };
+  const T = { name: null, steps: [], i: 0, el: null };
+  const tourSeen = (n) => {
+    try {
+      return localStorage.getItem("ss.tour." + n) === "1";
+    } catch {
+      return true;
+    }
+  };
+  function tourVisible(sel) {
+    if (!sel) return null;
+    for (const el of document.querySelectorAll(sel)) {
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) return el;
+    }
+    return null;
+  }
+  function tourStart(name) {
+    const all = TOURS[name];
+    if (!all) return toast("この画面の案内はありません");
+    tourEnd(false);
+    T.name = name;
+    T.steps = all.filter(([sel]) => !sel || tourVisible(sel));
+    T.i = 0;
+    T.el = document.createElement("div");
+    T.el.id = "tour";
+    T.el.innerHTML = `<div class="tspot"></div><div class="tcard"></div>`;
+    document.body.append(T.el);
+    tourDraw();
+  }
+  function tourEnd(mark = true) {
+    if (mark && T.name)
+      try {
+        localStorage.setItem("ss.tour." + T.name, "1");
+      } catch {}
+    T.el?.remove();
+    T.el = null;
+    T.name = null;
+  }
+  function tourDraw() {
+    if (!T.el) return;
+    const [sel, title, text] = T.steps[T.i];
+    const target = tourVisible(sel);
+    const spot = T.el.querySelector(".tspot");
+    const card = T.el.querySelector(".tcard");
+    const last = T.i === T.steps.length - 1;
+    card.innerHTML = `<div class="row"><span class="tnum">${T.i + 1} / ${T.steps.length}</span><span class="spacer"></span><button class="tskip" onclick="V2.tourEnd()">スキップ</button></div><h3>${esc(title)}</h3><p>${esc(text)}</p>
+      <div class="row"><span class="spacer"></span>${T.i ? `<button class="btn sm ghost" onclick="V2.tourStep(-1)">戻る</button>` : ""}<button class="btn sm shu" onclick="V2.tourStep(1)">${last ? "はじめる" : "次へ"}</button></div>`;
+    if (!target) {
+      spot.style.cssText = `left:50%;top:45%;width:0;height:0`;
+      card.style.cssText = `left:50%;top:45%;transform:translate(-50%,-50%)`;
+      return;
+    }
+    target.scrollIntoView({ block: "nearest" });
+    const r = target.getBoundingClientRect();
+    const pad = 6;
+    spot.style.cssText = `left:${r.left - pad}px;top:${r.top - pad}px;width:${r.width + pad * 2}px;height:${r.height + pad * 2}px`;
+    const cw = Math.min(340, innerWidth - 24), ch = card.offsetHeight || 180;
+    let x, y;
+    if (innerWidth - r.right > cw + 24) (x = r.right + 16), (y = r.top);
+    else if (r.left > cw + 24) (x = r.left - cw - 16), (y = r.top);
+    else (x = r.left + r.width / 2 - cw / 2), (y = innerHeight - r.bottom > ch + 24 ? r.bottom + 16 : r.top - ch - 16);
+    x = Math.max(12, Math.min(innerWidth - cw - 12, x));
+    y = Math.max(12, Math.min(innerHeight - ch - 12, y));
+    card.style.cssText = `left:${x}px;top:${y}px;width:${cw}px`;
+  }
+  function tourAuto() {
+    const name = route().name;
+    if (T.el) return tourDraw();
+    if (TOURS[name] && !tourSeen(name) && !PV.el) setTimeout(() => route().name === name && !T.el && tourStart(name), 500);
+  }
+  addEventListener("resize", () => T.el && tourDraw());
+
+  // ---------- VTube Studio model snapshot ----------
+  // The VTube Studio API exposes no model image, so the user shares the VTS
+  // window once (getDisplayMedia) and we keep one cut-out frame of it.
+  async function uploadBlob(blob, name) {
+    const fd = new FormData();
+    fd.append("image", blob, name);
+    const r = await fetch("/api/images", { method: "POST", body: fd });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || "アップロードできませんでした");
+    return d.url;
+  }
+  async function grabFrame() {
+    if (!navigator.mediaDevices?.getDisplayMedia) throw new Error("このブラウザは画面の取り込みに対応していません（PCの Chrome / Edge で開いてください）");
+    const stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 5 }, audio: false });
+    try {
+      const v = document.createElement("video");
+      v.muted = true;
+      v.srcObject = stream;
+      await v.play();
+      await new Promise((r) => setTimeout(r, 400));
+      const c = document.createElement("canvas");
+      c.width = v.videoWidth;
+      c.height = v.videoHeight;
+      c.getContext("2d").drawImage(v, 0, 0);
+      return c;
+    } finally {
+      stream.getTracks().forEach((t) => t.stop());
+    }
+  }
+  // Removes a single-colour background by flood fill from the edges (so the
+  // same colour inside the model survives), then crops to the model.
+  function cutOut(src) {
+    const scale = Math.min(1, 1400 / src.height);
+    const W = Math.round(src.width * scale), H = Math.round(src.height * scale);
+    const c = document.createElement("canvas");
+    c.width = W;
+    c.height = H;
+    const g = c.getContext("2d", { willReadFrequently: true });
+    g.drawImage(src, 0, 0, W, H);
+    const img = g.getImageData(0, 0, W, H), d = img.data;
+    const at = (x, y) => (y * W + x) * 4;
+    const corners = [at(2, 2), at(W - 3, 2), at(2, H - 3), at(W - 3, H - 3)].map((i) => [d[i], d[i + 1], d[i + 2]]);
+    const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+    const bg = corners[0];
+    if (corners.some((k) => dist(k, bg) > 40)) return { canvas: c, keyed: false };
+    const seen = new Uint8Array(W * H), stack = [];
+    for (let x = 0; x < W; x++) stack.push(x, (H - 1) * W + x);
+    for (let y = 0; y < H; y++) stack.push(y * W, y * W + W - 1);
+    while (stack.length) {
+      const p = stack.pop();
+      if (seen[p]) continue;
+      seen[p] = 1;
+      const i = p * 4;
+      if (dist([d[i], d[i + 1], d[i + 2]], bg) > 70) continue;
+      d[i + 3] = 0;
+      const x = p % W, y = (p / W) | 0;
+      if (x > 0) stack.push(p - 1);
+      if (x < W - 1) stack.push(p + 1);
+      if (y > 0) stack.push(p - W);
+      if (y < H - 1) stack.push(p + W);
+    }
+    // Soften the edge: semi-transparent fringe and no background-colour spill.
+    const top = bg.indexOf(Math.max(...bg));
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W; x++) {
+        const i = at(x, y);
+        if (!d[i + 3]) continue;
+        const k = dist([d[i], d[i + 1], d[i + 2]], bg);
+        if (k >= 160) continue;
+        // Pockets of background enclosed by hair etc. and antialiased edges.
+        d[i + 3] = Math.min(d[i + 3], Math.round((255 * Math.max(0, k - 70)) / 90));
+        const o = [0, 1, 2].filter((j) => j !== top).map((j) => d[i + j]);
+        d[i + top] = Math.min(d[i + top], Math.max(...o));
+      }
+    let x0 = W, y0 = H, x1 = -1, y1 = -1;
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W; x++)
+        if (d[at(x, y) + 3]) (x0 = Math.min(x0, x)), (x1 = Math.max(x1, x)), (y0 = Math.min(y0, y)), (y1 = Math.max(y1, y));
+    g.putImageData(img, 0, 0);
+    if (x1 < 0) return { canvas: c, keyed: false };
+    const m = 8;
+    (x0 = Math.max(0, x0 - m)), (y0 = Math.max(0, y0 - m)), (x1 = Math.min(W - 1, x1 + m)), (y1 = Math.min(H - 1, y1 + m));
+    const out = document.createElement("canvas");
+    out.width = x1 - x0 + 1;
+    out.height = y1 - y0 + 1;
+    out.getContext("2d").drawImage(c, x0, y0, out.width, out.height, 0, 0, out.width, out.height);
+    return { canvas: out, keyed: true };
+  }
+  function grabDialog(raw, cut) {
+    const el = document.createElement("div");
+    el.id = "pv";
+    el.innerHTML = `<div class="pvbox" style="width:min(720px,100%)"><div><div class="eyebrow">VTube Studio のモデルを取り込む</div><b style="font:800 20px 'Shippori Mincho B1'">${cut.keyed ? "背景を消して切り抜きました" : "背景を自動で消せませんでした"}</b></div>
+      <div class="grabprev"><img src="${(cut.keyed ? cut.canvas : raw).toDataURL("image/png")}" alt="取り込んだモデル"></div>
+      ${cut.keyed ? "" : `<p class="muted" style="margin:0;line-height:1.7">四隅の色がそろっていないため、そのままの画像で使います。VTube Studio の背景を単色（グリーンバックなど）にして「撮り直す」と、きれいに切り抜けます。</p>`}
+      <div class="row"><span class="spacer"></span><button class="btn sm ghost" data-a="cancel">やめる</button><button class="btn sm" data-a="retry">撮り直す</button><button class="btn sm shu" data-a="use">${I("check")}これを使う</button></div></div>`;
+    document.body.append(el);
+    return new Promise((res) => el.addEventListener("click", (e) => {
+      const a = e.target.closest("[data-a]")?.dataset.a;
+      if (a) el.remove(), res(a);
+    }));
+  }
+  async function vtsGrab() {
+    try {
+      for (;;) {
+        const raw = await grabFrame();
+        const cut = cutOut(raw);
+        const a = await grabDialog(raw, cut);
+        if (a === "cancel") return;
+        if (a === "retry") continue;
+        const canvas = cut.keyed ? cut.canvas : raw;
+        const blob = await new Promise((r) => canvas.toBlob(r, cut.keyed ? "image/png" : "image/jpeg", 0.9));
+        S.brand.vtsImage = await uploadBlob(blob, cut.keyed ? "vts.png" : "vts.jpg");
+        saveBrand();
+        render();
+        return toast("VTube Studio のモデルを取り込みました");
+      }
+    } catch (e) {
+      if (e?.name !== "NotAllowedError") toast(e.message || "取り込めませんでした");
+    }
+  }
+
+  // ---------- 本番の見え方 (what OBS will show, scene by scene) ----------
+  // Uses the OBS renderer (preview off), so guides like the VTube Studio box
+  // disappear exactly as they do in the output. Comments are samples.
+  const SAMPLE_COMMENTS = [
+    { name: "視聴者A", text: "こんばんは！" },
+    { name: "視聴者B", text: "待ってました〜" },
+    { name: "視聴者C", text: "初見です！" },
+  ];
+  const PV = { el: null, key: null, timer: null, tick: null, show: null, model: true };
+  function pvFit() {
+    if (!PV.el) return;
+    const box = PV.el.querySelector(".pvstage");
+    PV.el.querySelector(".pvwrap").style.transform = `scale(${box.clientWidth / 1920})`;
+  }
+  function pvDraw(key, animate) {
+    const s = PV.show;
+    const sc = sceneOf(s, key);
+    const html = R.html(s, S.brand, { ...M.defaultLive(), scene: key }, key, { comments: SAMPLE_COMMENTS });
+    const wrap = PV.el.querySelector(".pvwrap");
+    const layer = document.createElement("div");
+    layer.className = "pvlayer";
+    layer.innerHTML = html;
+    // Stand-in for the VTube Studio capture OBS puts on top (not in the URL).
+    const slot = M.slotsFor(s, sc).chara;
+    if (PV.model && slot && sc.chara === "vts" && sc.vts !== "hidden" && (S.brand.vtsImage || S.brand.character))
+      layer.firstElementChild.insertAdjacentHTML("beforeend", `<div class="pvmodel" style="left:${slot.x}px;top:${slot.y}px;width:${slot.w}px;height:${slot.h}px;background-image:url('${esc(S.brand.vtsImage || S.brand.character)}')"><span>VTube Studio のモデル（${S.brand.vtsImage ? "取り込んだ画像" : "イメージ"}）</span></div>`);
+    if (animate && sc.transition !== "cut") {
+      layer.classList.add(`in-${sc.transition}`);
+      wrap.append(layer);
+      setTimeout(() => [...wrap.children].forEach((c) => c !== layer && c.remove()), 700);
+    } else wrap.replaceChildren(layer);
+    PV.key = key;
+    const vtsNote = sc.parts.chara !== false && sc.chara === "vts" && M.slotsFor(s, sc).chara;
+    PV.el.querySelector(".pvnote").innerHTML = [
+      vtsNote ? (sc.vts === "hidden" ? `🎥 このシーンでは VTube Studio のモデルを隠します。` : `🎥 立ち絵の場所には、OBSで重ねた VTube Studio のモデルが映ります（位置：${esc(M.VTS_POS[sc.vts])}）。重ねて表示しているのはイメージで、OBS用URLには含まれません。`) : sc.parts.chara !== false && M.slotsFor(s, sc).chara ? "🖼 立ち絵の画像がそのまま映ります。" : "",
+      M.slotsFor(s, sc).frame ? "🎮 枠の中は透明です。OBSでゲーム画面を下に重ねてください。" : "",
+      M.slotsFor(s, sc).comments ? "💬 コメントは見本です。" : "",
+      `切り替えの演出：${esc(M.TRANSITIONS[sc.transition])}`,
+    ].filter(Boolean).map((t) => `<span>${t}</span>`).join("");
+    for (const b of PV.el.querySelectorAll(".pvscenes button")) b.classList.toggle("on", b.dataset.k === key);
+  }
+  function pvStop() {
+    clearInterval(PV.timer);
+    PV.timer = null;
+    const b = PV.el?.querySelector(".pvplay");
+    if (b) b.innerHTML = `${I("play")}通しで再生`;
+  }
+  function pvClose() {
+    if (!PV.el) return;
+    pvStop();
+    clearInterval(PV.tick);
+    PV.el.remove();
+    PV.el = null;
+  }
+  function openPreview() {
+    const s = cur();
+    if (!s) return;
+    pvClose();
+    PV.show = s;
+    const list = onScenes(s);
+    const el = document.createElement("div");
+    el.id = "pv";
+    el.innerHTML = `<div class="pvbox"><div class="row"><div><div class="eyebrow">本番の見え方</div><b style="font:800 20px 'Shippori Mincho B1'">OBSに映る画面をシーンの順に確認できます</b></div><span class="spacer"></span><label class="row" style="gap:6px;font-weight:700;font-size:12.5px"><input type="checkbox" ${PV.model ? "checked" : ""} onchange="V2.pvModel(this.checked)">VTube Studio のモデルを重ねて表示</label><button class="btn sm pvplay" onclick="V2.pvPlay()">${I("play")}通しで再生</button><button class="btn sm ghost" onclick="V2.pvClose()" title="閉じる（Esc）">${I("x")}閉じる</button></div>
+      <div class="pvstage"><div class="pvwrap"></div></div>
+      <div class="pvscenes">${list.map((x, i) => `<button data-k="${x.key}" onclick="V2.pvGo('${x.key}')"><span class="num">${i + 1}</span>${esc(x.label)}<span class="muted">${esc(M.TRANSITIONS[x.transition])}</span></button>`).join("")}</div>
+      <div class="pvnote"></div></div>`;
+    el.addEventListener("click", (e) => e.target === el && pvClose());
+    document.body.append(el);
+    PV.el = el;
+    pvFit();
+    pvDraw(sceneOf(s, S.ui.scene)?.on ? S.ui.scene : list[0].key, false);
+    PV.tick = setInterval(() => PV.el?.querySelectorAll("[data-countdown]").forEach((n) => (n.textContent = R.countdown(n.dataset.countdown))), 1000);
+  }
+  addEventListener("resize", pvFit);
+  addEventListener("keydown", (e) => e.key === "Escape" && (T.el ? tourEnd(true) : PV.el && pvClose()));
+
   // ---------- actions (called from markup) ----------
   window.V2 = {
+    tour: () => tourStart(route().name),
+    tourEnd: () => tourEnd(true),
+    tourStep(d) {
+      if (T.i + d >= T.steps.length) return tourEnd(true);
+      T.i = Math.max(0, T.i + d);
+      tourDraw();
+    },
+    preview: openPreview,
+    pvClose,
+    pvModel(on) {
+      PV.model = on;
+      pvDraw(PV.key, false);
+    },
+    pvGo(key) {
+      pvStop();
+      if (key !== PV.key) pvDraw(key, true);
+    },
+    pvPlay() {
+      if (PV.timer) return pvStop();
+      const keys = onScenes(PV.show).map((x) => x.key);
+      let i = 0;
+      pvDraw(keys[0], true);
+      PV.timer = setInterval(() => {
+        if (++i >= keys.length) return pvStop();
+        pvDraw(keys[i], true);
+      }, 2600);
+      PV.el.querySelector(".pvplay").innerHTML = `${I("pause")}止める`;
+    },
     pick(key) {
       S.ui.scene = key;
       S.ui.sel = [];
@@ -732,6 +1086,8 @@
       const sc = sceneOf(s, S.ui.scene);
       sc.layout = l;
       sc.custom = {};
+      // Keep the VTube Studio model on the same side as the guide.
+      if (sc.chara === "vts" && ["left", "center", "right"].includes(l) && ["left", "center", "right"].includes(sc.vts)) sc.vts = l;
       saveShow(s);
       render();
     },
@@ -931,6 +1287,17 @@
       S.brand.fonts[k] = v;
       saveBrand();
       render();
+    },
+    vtsGrab,
+    async vtsUpload(file) {
+      if (!file) return;
+      try {
+        S.brand.vtsImage = await uploadBlob(file, file.name);
+        saveBrand();
+        render();
+      } catch (e) {
+        toast(e.message);
+      }
     },
     async upload(file) {
       if (!file) return;
@@ -1168,6 +1535,7 @@
     fitStages();
     if (r.name === "live") vtsFollow(cur());
     if (r.name === "studio" && S.ui.mode === "pro") wireCanvas();
+    tourAuto();
   }
   function renderSoon(ms = 250) {
     later("render", render, ms);
