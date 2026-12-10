@@ -5,6 +5,9 @@
   const M = V2Model, R = V2Render, esc = R.esc;
   const root = document.getElementById("root");
   document.getElementById("v2css").textContent = R.css;
+  // A value as a JS string literal inside an onclick="..." attribute (names
+  // from VTube Studio can contain quotes).
+  const js = (v) => esc(JSON.stringify(String(v ?? "")));
   const I = (n, st = "") => `<svg class="i" ${st}><use href="#i-${n}"/></svg>`;
   const S = { user: null, brand: null, shows: [], ui: { scene: "main", mode: "easy", sel: [], lock: false, preview: null } };
 
@@ -98,7 +101,7 @@
       ["brand", "ブランド", "#/brand"],
       ["live", "本番卓", s ? `#/live/${s.id}` : "#/new"],
     ];
-    return `<nav class="nav"><a href="#/" class="logo" style="padding:0;width:42px">${I("logo")}</a>${items.map(([k, l, h]) => `<a href="${h}" class="${k === on ? "on" : ""}">${I(k)}<span>${l}</span></a>`).join("")}<div class="sp"></div><button class="help" onclick="V2.tour()" title="この画面の使い方をもう一度見る"><b>?</b><span>使い方</span></button><div class="me" style="background-image:${S.brand.character ? `url('${esc(S.brand.character)}')` : "none"}"></div></nav>`;
+    return `<nav class="nav"><a href="#/" class="logo" style="padding:0;width:42px">${I("logo")}</a>${items.map(([k, l, h]) => `<a href="${h}" class="${k === on ? "on" : ""}">${I(k)}<span>${l}</span></a>`).join("")}<div class="sp"></div><button class="help" onclick="V2.tour()" title="この画面の使い方をもう一度見る"><b>?</b><span>使い方</span></button><button class="me" onclick="V2.account(this)" title="アカウント（ログアウト・削除）" style="background-image:${S.brand.character ? `url('${esc(S.brand.character)}')` : "none"}"></button></nav>`;
   };
   function nextShow() {
     const now = Date.now();
@@ -241,7 +244,7 @@
   <div class="stop"><a class="btn sm ghost" href="#/">${I("back")}</a><input class="title" value="${esc(s.title)}" maxlength="60" oninput="V2.set('title',this.value)">${kindTag(s.kind)}
    <div class="seg" style="margin-left:10px"><button class="${pro ? "" : "on"}" onclick="V2.mode('easy')">かんたん</button><button class="${pro ? "on" : ""}" onclick="V2.mode('pro')">こだわり</button></div>
    <span class="spacer"></span><span id="saved" class="muted" style="font-weight:700;white-space:nowrap">保存済み</span>
-   <button class="btn sm ai" data-tour="preview" onclick="V2.preview()">${I("eye")}本番の見え方</button><button class="btn sm" onclick="V2.copyUrl(${s.id})">${I("copy")}OBS用URL</button><a class="btn sm shu" href="#/live/${s.id}">${I("live")}本番卓へ</a></div>
+   <button class="btn sm ai" data-tour="preview" onclick="V2.preview()" title="本番の見え方">${I("eye")}本番の見え方</button><button class="btn sm" onclick="V2.copyUrl(${s.id})" title="OBS用URLをコピー">${I("copy")}OBS用URL</button><a class="btn sm shu" href="#/live/${s.id}">${I("live")}本番卓へ</a></div>
   <div class="sbody">
    <aside class="ros"><div class="lbl">番組の進行</div>
     ${s.scenes.map((x, i) => `<div class="sc ${x.key === sc.key ? "on" : ""} ${x.on ? "" : "off"}" onclick="V2.pick('${x.key}')"><span class="dot">${i + 1}</span><div style="flex:1;min-width:0"><b>${esc(x.label)}</b><div class="muted">${x.minutes ? x.minutes + "分" : "必要なとき"}</div></div><input type="checkbox" title="この番組で使う" ${x.on ? "checked" : ""} onclick="event.stopPropagation();V2.sceneOn('${x.key}',this.checked)"></div>`).join("")}
@@ -298,7 +301,7 @@
    ${["wait", "brb", "end"].includes(sc.key) ? `<label><span class="lbl">大きな文字</span><textarea class="field" rows="2" maxlength="80" oninput="V2.sc('text',this.value)">${esc(sc.text)}</textarea></label>` : ""}
    ${scenePartsPanel(sc)}
    <div class="col"><h3>番組の中身</h3>
-    <label><span class="lbl">開始日時</span><input class="field" type="datetime-local" value="${toLocalInput(s.startAt)}" onchange="V2.set('startAt',new Date(this.value).toISOString())"></label>
+    <label><span class="lbl">開始日時</span><input class="field" type="datetime-local" value="${toLocalInput(s.startAt)}" onchange="this.value&&V2.set('startAt',new Date(this.value).toISOString())"></label>
     ${s.kind === "song" || s.setlist.length ? `<label><span class="lbl">セトリ（1行に1曲）</span><textarea class="field" rows="6" oninput="V2.set('setlist',this.value.split('\\n').map(x=>x.trim()).filter(Boolean))">${esc(s.setlist.join("\n"))}</textarea></label>` : ""}
     ${s.kind === "game" ? `<label><span class="lbl">ゲームの名前</span><input class="field" value="${esc(s.gameTitle)}" oninput="V2.set('gameTitle',this.value)"></label>` : ""}
     <label><span class="lbl">次回の配信（日時）</span><input class="field" value="${esc(s.next.when)}" oninput="V2.setNext('when',this.value)" placeholder="12/14 21:00"></label>
@@ -660,7 +663,7 @@
     const sc = sceneOf(s, live.scene);
     const p = vts.pos;
     const hk = (types, other) => vts.hotkeys.filter((h) => (other ? !types.includes(h.type) && !BG_TYPES.includes(h.type) && !FACE_TYPES.includes(h.type) : types.includes(h.type)));
-    const chips = (list, empty) => (list.length ? `<div class="row wrap" style="gap:6px">${list.map((h) => `<button class="chip ${live.expression === h.name ? "on" : ""}" onclick="V2.vtsHotkey('${esc(h.id)}','${esc(h.name)}')">${esc(h.name)}</button>`).join("")}</div>` : `<span class="lab">${empty}</span>`);
+    const chips = (list, empty) => (list.length ? `<div class="row wrap" style="gap:6px">${list.map((h) => `<button class="chip ${live.expression === h.name ? "on" : ""}" onclick="V2.vtsHotkey(${js(h.id)},${js(h.name)})">${esc(h.name)}</button>`).join("")}</div>` : `<span class="lab">${empty}</span>`);
     let body = "";
     if (tab === "pos")
       body = `<div class="row" style="gap:6px;flex-wrap:wrap">${["left", "center", "right", "hidden"].map((k) => `<button class="chip" onclick="V2.vtsPreset('${k}')">${M.VTS_POS[k]}</button>`).join("")}<button class="chip" onclick="V2.vtsSceneNow()">シーンの設定に戻す</button></div>
@@ -669,12 +672,12 @@
        <label class="vtsrow"><span>回転</span><input type="range" min="-180" max="180" value="${Math.round(p.rot)}" onchange="V2.vtsSet({rot:Number(this.value)})"><b class="num">${Math.round(p.rot)}°</b></label>
        <div class="row wrap" style="gap:6px"><button class="btn sm" onclick="V2.vtsSave()">この位置を「${esc(sc.label)}」に記録</button></div>
        <label class="row" style="gap:8px;margin-top:2px"><input type="checkbox" ${vts.auto ? "checked" : ""} onchange="V2.vtsAuto(this.checked)"><span class="lab" style="font-weight:700">シーンを切り替えたらモデルも動かす</span></label>`;
-    if (tab === "face") body = `${chips(hk(FACE_TYPES), "表情のホットキーがありません")}${vts.expressions.length ? `<div class="lab" style="margin-top:4px">表情ファイル（オン・オフ）</div><div class="row wrap" style="gap:6px">${vts.expressions.map((x) => `<button class="chip ${x.active ? "on" : ""}" onclick="V2.vtsExpr('${esc(x.file)}',${!x.active})">${esc(x.name)}</button>`).join("")}</div>` : ""}${hk([], true).length ? `<div class="lab" style="margin-top:4px">そのほかのホットキー</div>${chips(hk([], true), "")}` : ""}`;
-    if (tab === "model") body = vts.models.length ? `<div class="col" style="gap:6px">${vts.models.map((m) => `<button class="vtsitem ${m.modelLoaded ? "on" : ""}" onclick="V2.vtsModel('${esc(m.modelID)}')" ${m.modelLoaded ? "disabled" : ""}><b>${esc(m.modelName)}</b><span class="lab">${m.modelLoaded ? "表示中" : "切り替える"}</span></button>`).join("")}</div><span class="lab">切り替えは2秒に1回までです</span>` : `<span class="lab">モデルが見つかりません</span>`;
+    if (tab === "face") body = `${chips(hk(FACE_TYPES), "表情のホットキーがありません")}${vts.expressions.length ? `<div class="lab" style="margin-top:4px">表情ファイル（オン・オフ）</div><div class="row wrap" style="gap:6px">${vts.expressions.map((x) => `<button class="chip ${x.active ? "on" : ""}" onclick="V2.vtsExpr(${js(x.file)},${!x.active})">${esc(x.name)}</button>`).join("")}</div>` : ""}${hk([], true).length ? `<div class="lab" style="margin-top:4px">そのほかのホットキー</div>${chips(hk([], true), "")}` : ""}`;
+    if (tab === "model") body = vts.models.length ? `<div class="col" style="gap:6px">${vts.models.map((m) => `<button class="vtsitem ${m.modelLoaded ? "on" : ""}" onclick="V2.vtsModel(${js(m.modelID)})" ${m.modelLoaded ? "disabled" : ""}><b>${esc(m.modelName)}</b><span class="lab">${m.modelLoaded ? "表示中" : "切り替える"}</span></button>`).join("")}</div><span class="lab">切り替えは2秒に1回までです</span>` : `<span class="lab">モデルが見つかりません</span>`;
     if (tab === "bg") body = `${chips(hk(BG_TYPES), "背景のホットキーがありません。VTube Studio で「背景を変える」ホットキーを作ると、ここに並びます")}`;
     if (tab === "item")
-      body = `<div class="lab">画面に出ているアイテム</div>${vts.items.length ? `<div class="col" style="gap:6px">${vts.items.map((it) => `<div class="vtsitem"><b>${esc(it.fileName)}</b><button class="btn sm" onclick="V2.vtsItemOff('${esc(it.instanceID)}')">消す</button></div>`).join("")}<button class="btn sm" onclick="V2.vtsItemOff('')">ぜんぶ消す</button></div>` : `<span class="lab">ありません</span>`}
-       <div class="lab" style="margin-top:6px">出せるアイテム</div>${vts.itemFiles.length ? `<div class="row wrap" style="gap:6px">${vts.itemFiles.map((f) => `<button class="chip" onclick="V2.vtsItemOn('${esc(f.fileName)}')">${esc(f.fileName)}</button>`).join("")}</div>` : `<button class="btn sm" onclick="V2.vtsItemFiles()">アイテムの一覧を読み込む</button>`}`;
+      body = `<div class="lab">画面に出ているアイテム</div>${vts.items.length ? `<div class="col" style="gap:6px">${vts.items.map((it) => `<div class="vtsitem"><b>${esc(it.fileName)}</b><button class="btn sm" onclick="V2.vtsItemOff(${js(it.instanceID)})">消す</button></div>`).join("")}<button class="btn sm" onclick="V2.vtsItemOff('')">ぜんぶ消す</button></div>` : `<span class="lab">ありません</span>`}
+       <div class="lab" style="margin-top:6px">出せるアイテム</div>${vts.itemFiles.length ? `<div class="row wrap" style="gap:6px">${vts.itemFiles.map((f) => `<button class="chip" onclick="V2.vtsItemOn(${js(f.fileName)})">${esc(f.fileName)}</button>`).join("")}</div>` : `<button class="btn sm" onclick="V2.vtsItemFiles()">アイテムの一覧を読み込む</button>`}`;
     return `<div class="box hide-m vtsbox"><div class="row"><span class="lab">VTube Studio</span><span class="spacer"></span><span class="lab">${esc(vts.modelName)}</span></div>
      <div class="vtstabs">${Object.entries(VTS_TABS).map(([k, l]) => `<button class="${tab === k ? "on" : ""}" onclick="V2.vtsTab('${k}')">${l}</button>`).join("")}</div>
      <div class="col" style="gap:10px">${body}</div></div>`;
@@ -697,6 +700,13 @@
       const live = JSON.parse(e.data);
       if (JSON.stringify(live) === JSON.stringify(s.live)) return;
       s.live = live;
+      if (route().name === "live") render();
+    });
+    // Changes made in the studio on another device (set list, notices...).
+    source.addEventListener("v2show", (e) => {
+      const d = JSON.parse(e.data);
+      Object.assign(s, d.show);
+      s.live = d.live;
       if (route().name === "live") render();
     });
     const poll = async () => {
@@ -760,7 +770,11 @@
         delete vts.pending[m.requestID];
         m.messageType === "APIError" ? p.reject(new Error(vtsError(m.data))) : p.resolve(m.data);
       };
-      vts.ws.onclose = () => ((vts.ok = false), render());
+      vts.ws.onclose = () => {
+        if (vts.ok) toast("VTube Studio との接続が切れました。起動しなおしたら「VTS つなぐ」を押してください");
+        vts.ok = false;
+        render();
+      };
       let token = localStorage.getItem("v2vtsToken");
       if (!token) {
         toast("VTube Studio の画面で「許可」を押してください");
@@ -1051,8 +1065,16 @@
     fd.append("image", blob, name);
     const r = await fetch("/api/images", { method: "POST", body: fd });
     const d = await r.json().catch(() => ({}));
+    if (r.status === 413) throw new Error("ファイルが大きすぎます（画像は10MB・動画は30MBまで）");
     if (!r.ok) throw new Error(d.error || "アップロードできませんでした");
     return d.url;
+  }
+  // 立ち絵 / model picture: still images only (a video would not show there).
+  async function uploadImage(file) {
+    if (/^video\//.test(file.type) || /\.(mp4|webm|mov)$/i.test(file.name)) throw new Error("ここには画像（PNG / JPEG / GIF / WebP）を選んでください。動画はマイパーツに登録できます");
+    const url = await uploadBlob(file, file.name);
+    if (!/\.(png|jpg|gif|webp)$/.test(url)) throw new Error("画像として読み込めませんでした。PNG か JPEG を選んでください");
+    return url;
   }
   async function grabFrame() {
     if (!navigator.mediaDevices?.getDisplayMedia) throw new Error("このブラウザは画面の取り込みに対応していません（PCの Chrome / Edge で開いてください）");
@@ -1366,6 +1388,38 @@
       if (vts.ok && vts.modelName && !S.brand.vtsModel) V2.brand("vtsModel", vts.modelName);
       render();
     },
+    // Avatar menu: log out, or delete the account and everything in it.
+    account(btn) {
+      if (document.getElementById("acctPop")) return document.getElementById("acctPop").remove();
+      const pop = document.createElement("div");
+      pop.id = "acctPop";
+      pop.className = "ddpop acct";
+      pop.innerHTML = `<div class="acctname">${esc(S.user.name || "")}${S.user.guest ? "（ゲスト）" : ""}</div><button type="button" data-a="logout"><b>ログアウト</b></button><button type="button" data-a="delete" class="danger"><b>アカウントとデータを削除</b><em>番組・ブランドキット・アップロードした画像がすべて消えます</em></button>`;
+      document.body.append(pop);
+      const r = btn.getBoundingClientRect();
+      pop.style.left = r.right + 10 + "px";
+      pop.style.top = Math.max(8, r.bottom - pop.offsetHeight) + "px";
+      if (r.right + 10 + pop.offsetWidth > innerWidth) pop.style.left = Math.max(8, innerWidth - pop.offsetWidth - 8) + "px";
+      const off = (e) => !pop.contains(e.target) && e.target !== btn && (pop.remove(), document.removeEventListener("pointerdown", off, true));
+      setTimeout(() => document.addEventListener("pointerdown", off, true));
+      pop.addEventListener("click", async (e) => {
+        const a = e.target.closest("[data-a]")?.dataset.a;
+        if (!a) return;
+        try {
+          if (a === "logout") {
+            await api("/auth/logout", "POST");
+            return (location.href = "/");
+          }
+          const typed = prompt("アカウントとすべてのデータを削除します。元に戻せません。\n続けるには DELETE と入力してください");
+          if (typed === null) return;
+          if (typed.trim() !== "DELETE") return toast("入力が違うため、削除しませんでした");
+          await api("/api/account", "DELETE", { confirm: "DELETE" });
+          location.href = "/?deleted=1";
+        } catch (err) {
+          toast(err.message);
+        }
+      });
+    },
     tour: () => tourStart(route().name),
     tourEnd: () => tourEnd(true),
     tourStep(d) {
@@ -1424,6 +1478,10 @@
     },
     sceneOn(key, on) {
       const s = cur();
+      if (!on && onScenes(s).length <= 1) {
+        render();
+        return toast("シーンは1つ以上使ってください");
+      }
       sceneOf(s, key).on = on;
       saveShow(s);
       render();
@@ -1604,6 +1662,7 @@
     },
     wizScene(k) {
       const w = S.ui.wiz;
+      if (w.scenes.length === 1 && w.scenes[0] === k) return toast("シーンは1つ以上使ってください");
       w.scenes = w.scenes.includes(k) ? w.scenes.filter((x) => x !== k) : [...w.scenes, k];
       render();
     },
@@ -1676,7 +1735,7 @@
     async vtsUpload(file) {
       if (!file) return;
       try {
-        S.brand.vtsImage = await uploadBlob(file, file.name);
+        S.brand.vtsImage = await uploadImage(file);
         saveBrand();
         render();
       } catch (e) {
@@ -1685,13 +1744,8 @@
     },
     async upload(file) {
       if (!file) return;
-      const fd = new FormData();
-      fd.append("image", file);
       try {
-        const r = await fetch("/api/images", { method: "POST", body: fd });
-        const d = await r.json();
-        if (!r.ok) throw new Error(d.error || "アップロードできませんでした");
-        S.brand.character = d.url;
+        S.brand.character = await uploadImage(file);
         saveBrand();
         render();
         V2.extract();
@@ -1912,7 +1966,9 @@
     const key = r.name + "/" + r.id;
     const sameScreen = key === lastRoute;
     if (key !== lastRoute) {
-      if (r.name !== "studio") undoStack.length = 0;
+      // Undo history belongs to one show; a tour belongs to one screen.
+      undoStack.length = 0;
+      if (T.el && T.name !== r.name) tourEnd(false);
       if (r.name !== "new") S.ui.wiz = r.name === "new" ? S.ui.wiz : null;
       lastRoute = key;
     }
