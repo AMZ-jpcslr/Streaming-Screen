@@ -9,6 +9,7 @@ const { createSecretBox } = require("./lib/secret-box");
 const { mountAuth } = require("./lib/auth");
 const { createYoutubePoller } = require("./lib/youtube");
 const mountStudio = require("./studio/routes");
+const mountV2 = require("./v2/routes");
 
 function loadConfig(env = process.env) {
   const production = env.NODE_ENV === "production";
@@ -27,6 +28,8 @@ function loadConfig(env = process.env) {
     youtubeFeatures: env.YOUTUBE_FEATURES === "1",
     ytPollMs: Number(env.YT_POLL_MS || 10000),
     ytDailyBudget: Number(env.YT_DAILY_UNIT_BUDGET || 9000),
+    // Lets visitors try the v2 studio with a throwaway account (preview deployments only).
+    v2Guest: env.V2_GUEST === "1",
     contact: env.OPERATOR_CONTACT || "",
     operator: env.OPERATOR_NAME || "",
   };
@@ -106,6 +109,8 @@ function createApp(env = process.env) {
   }
 
   studio = mountStudio(app, { db, hub, requireUser: auth.requireUser, dataDir: config.dataDir, features: { youtube: config.youtubeFeatures } });
+
+  mountV2(app, { db, hub, requireUser: auth.requireUser, currentUser: auth.currentUser, guest: config.v2Guest });
 
   // Public pages (landing, privacy policy, terms). Operator details come from env.
   const pagesDir = path.join(__dirname, "pages");

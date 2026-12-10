@@ -13,7 +13,7 @@
     "dev": "DEV_LOGIN=1 node server.js",
     "legacy": "node legacy/server.js",
     "test": "node --test test/*.test.js",
-    "check": "node --check server.js && node --check app.js && for f in lib/*.js studio/*.js; do node --check $f || exit 1; done"
+    "check": "node --check server.js && node --check app.js && for f in lib/*.js studio/*.js v2/*.js; do node --check $f || exit 1; done"
   },
   "dependencies": {
     "cookie-session": "^2.1.0",

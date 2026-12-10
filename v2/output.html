@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="robots" content="noindex" />
+<title>Streaming Screen — 番組出力</title>
+<link id="fonts" rel="stylesheet" href="" />
+<style>
+html,body{margin:0;background:transparent;overflow:hidden}
+#wrap{position:relative;width:1920px;height:1080px;transform-origin:0 0}
+.layer{position:absolute;inset:0}
+.layer.in-fade{animation:fadeIn .6s ease both}
+.layer.in-slide{animation:slideIn .6s cubic-bezier(.2,.8,.2,1) both}
+@keyframes fadeIn{from{opacity:0}}
+@keyframes slideIn{from{transform:translateX(100%)}}
+#notice{position:fixed;left:16px;top:16px;padding:10px 14px;border-radius:8px;background:rgba(160,30,30,.85);color:#fff;font:18px sans-serif}
+</style>
+<style id="v2css"></style>
+</head>
+<body>
+<div id="wrap"></div>
+<div id="notice" hidden></div>
+<script src="/v2-assets/model.js"></script>
+<script src="/v2-assets/render.js"></script>
+<script src="/v2-assets/output.js"></script>
+</body>
+</html>
