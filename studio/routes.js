@@ -147,6 +147,49 @@ module.exports = function mountStudio(app, { db, hub, requireUser, dataDir, feat
     res.json({ ok: true, overlays: hub.count(req.user.id) });
   });
 
+  // Uploads nobody uses any more (replaced 立ち絵, deleted parts...) are
+  // removed, so the per-user limit only counts files that are in use. A file
+  // younger than GRACE_MS is kept: the editor may not have saved it yet.
+  const GRACE_MS = 30 * 60 * 1000;
+  function usedFiles(uid) {
+    const used = new Set();
+    const re = new RegExp(`/uploads/u/${Number(uid)}/([\\w-]+\\.(?:png|jpg|gif|webp|webm|mp4))`, "g");
+    const tables = ["v2_brands", "v2_shows", "user_scenes", "scenes"];
+    for (const t of tables) {
+      let rows = [];
+      try {
+        rows = db.raw.prepare(`SELECT data FROM ${t} WHERE user_id = ?`).all(Number(uid));
+      } catch {
+        continue; // table not created in this deployment
+      }
+      for (const { data } of rows) for (const m of String(data).matchAll(re)) used.add(m[1]);
+    }
+    return used;
+  }
+  function cleanUnused(uid, now = Date.now()) {
+    const dir = userImageDir(uid);
+    let names;
+    try {
+      names = fs.readdirSync(dir);
+    } catch {
+      return 0;
+    }
+    const used = usedFiles(uid);
+    let removed = 0;
+    for (const name of names) {
+      if (used.has(name)) continue;
+      const file = path.join(dir, name);
+      try {
+        if (now - fs.statSync(file).mtimeMs < GRACE_MS) continue;
+        fs.rmSync(file, { force: true });
+        removed += 1;
+      } catch {
+        /* already gone */
+      }
+    }
+    return removed;
+  }
+
   // Images up to 10MB; short looping videos (WebM / MP4) for own parts up to 30MB.
   const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 30 * 1024 * 1024, files: 1 } });
   app.post("/api/images", requireUser, upload.single("image"), (req, res) => {
@@ -169,8 +212,9 @@ module.exports = function mountStudio(app, { db, hub, requireUser, dataDir, feat
     const dir = userImageDir(req.user.id);
     try {
       fs.mkdirSync(dir, { recursive: true });
+      cleanUnused(req.user.id);
       if (fs.readdirSync(dir).length >= MAX_IMAGES_PER_USER)
-        return res.status(400).json({ error: `画像は${MAX_IMAGES_PER_USER}枚までです` });
+        return res.status(400).json({ error: `使っている画像・動画が${MAX_IMAGES_PER_USER}個に達しました。マイパーツの使っていない素材を削除してください` });
       const name = `${crypto.randomUUID()}.${ext}`;
       fs.writeFileSync(path.join(dir, name), b);
       res.json({ url: `/uploads/u/${Number(req.user.id)}/${name}` });
@@ -186,6 +230,7 @@ module.exports = function mountStudio(app, { db, hub, requireUser, dataDir, feat
   });
 
   return {
+    cleanUnused,
     removeUserImages: (uid) => fs.rmSync(userImageDir(uid), { recursive: true, force: true }),
   };
 };

@@ -192,7 +192,11 @@
   function defaultBrand() {
     return {
       name: "わたしのチャンネル",
-      character: SAMPLE_CHARA,
+      // New accounts start without a 立ち絵: a sample character must never end
+      // up on someone's stream by accident (the studio offers the sample).
+      character: "",
+      // Small round icon in the nav; empty = use the 立ち絵.
+      avatar: "",
       colors: { main: "#7B6CF6", accent: "#F4B9DD", sub: "#B0479A", night: "#1D1840" },
       fonts: { head: "mochiyPop", body: "zenMaru", num: "outfit" },
       motif: "star",
@@ -208,7 +212,8 @@
     const f = b.fonts || {};
     return {
       name: str(b.name, 40, d.name).trim() || d.name,
-      character: b.character === "" ? "" : imageUrl(b.character) || d.character,
+      character: imageUrl(b.character),
+      avatar: imageUrl(b.avatar) === SAMPLE_CHARA ? "" : imageUrl(b.avatar),
       colors: { main: color(c.main, d.colors.main), accent: color(c.accent, d.colors.accent), sub: color(c.sub, d.colors.sub), night: color(c.night, d.colors.night) },
       fonts: { head: pick(f.head, FONTS, d.fonts.head), body: pick(f.body, FONTS, d.fonts.body), num: pick(f.num, FONTS, d.fonts.num) },
       motif: pick(b.motif, MOTIFS, d.motif),

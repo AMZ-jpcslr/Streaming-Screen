@@ -101,7 +101,7 @@
       ["brand", "ブランド", "#/brand"],
       ["live", "本番卓", s ? `#/live/${s.id}` : "#/new"],
     ];
-    return `<nav class="nav"><a href="#/" class="logo" style="padding:0;width:42px">${I("logo")}</a>${items.map(([k, l, h]) => `<a href="${h}" class="${k === on ? "on" : ""}">${I(k)}<span>${l}</span></a>`).join("")}<div class="sp"></div><button class="help" onclick="V2.tour()" title="この画面の使い方をもう一度見る"><b>?</b><span>使い方</span></button><button class="me" onclick="V2.account(this)" title="アカウント（ログアウト・削除）" style="background-image:${S.brand.character ? `url('${esc(S.brand.character)}')` : "none"}"></button></nav>`;
+    return `<nav class="nav"><a href="#/" class="logo" style="padding:0;width:42px">${I("logo")}</a>${items.map(([k, l, h]) => `<a href="${h}" class="${k === on ? "on" : ""}">${I(k)}<span>${l}</span></a>`).join("")}<div class="sp"></div><button class="help" onclick="V2.tour()" title="この画面の使い方をもう一度見る"><b>?</b><span>使い方</span></button><button class="me ${S.brand.avatar ? "own" : ""}" onclick="V2.account(this)" title="アカウント（アイコン・ログアウト・削除）" style="background-image:${S.brand.avatar || S.brand.character ? `url('${esc(S.brand.avatar || S.brand.character)}')` : "none"}"></button></nav>`;
   };
   function nextShow() {
     const now = Date.now();
@@ -298,7 +298,7 @@
   function easyPanel(s, sc) {
     const slots = M.defaultSlots(sc.key, sc.layout, s.kind);
     return `<div><h3>このシーンのパーツ</h3><p class="muted" style="margin:4px 0 10px">枠に入れる中身は番組の内容から自動で入ります</p>
-    <div class="col" style="gap:8px">${Object.keys(slots).map((k) => `<label class="part"><input type="checkbox" ${sc.parts[k] === false ? "" : "checked"} onchange="V2.part('${k}',this.checked)"><b style="flex:1">${M.SLOTS[k]}</b></label>${k === "chara" && sc.parts.chara !== false ? charaChoice(sc) : ""}`).join("")}</div></div>
+    <div class="col" style="gap:8px">${Object.keys(slots).map((k) => `<label class="part"><input type="checkbox" ${sc.parts[k] === false ? "" : "checked"} onchange="V2.part('${k}',this.checked)"><b style="flex:1">${M.SLOTS[k]}</b>${k === "comments" ? `<span class="muted" style="font-size:11px">OBSには映りません</span>` : ""}</label>${k === "chara" && sc.parts.chara !== false ? charaChoice(sc) : ""}`).join("")}</div></div>
    ${["wait", "brb", "end"].includes(sc.key) ? `<label><span class="lbl">大きな文字</span><textarea class="field" rows="2" maxlength="80" oninput="V2.sc('text',this.value)">${esc(sc.text)}</textarea></label>` : ""}
    ${scenePartsPanel(sc)}
    <div class="col"><h3>番組の中身</h3>
@@ -403,7 +403,7 @@
         <div class="card col"><b>立ち絵の画像</b><div class="vtsthumb big">${b.character ? `<img src="${esc(b.character)}" alt="">` : "なし"}</div>
          <span class="muted" style="font-size:12px">待機・離席中・エンディングなどにOBSでそのまま映ります。背景を透過したPNGがおすすめです（10MBまで）。</span>
          <label class="btn sm">${I("up")}立ち絵をアップロード<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onchange="V2.upload(this.files[0])"></label>
-         <div class="row wrap"><button class="btn sm" onclick="V2.brand('character','${M.SAMPLE_CHARA}')">見本に戻す</button><button class="btn sm ghost" onclick="V2.brand('character','')">立ち絵なし</button></div></div>
+         <div class="row wrap"><button class="btn sm" onclick="V2.brand('character','${M.SAMPLE_CHARA}')">見本の立ち絵を使う</button><button class="btn sm ghost" onclick="V2.brand('character','')">立ち絵なし</button></div></div>
        </div>`;
     if (key === "colors")
       return `<h2 class="h2">ブランドカラーと文字</h2><p class="muted">4色とフォントで、すべての番組の見た目が決まります。立ち絵やモデルから色を拾うと、そのまま似合う配色になります。</p>
@@ -626,9 +626,12 @@
     <label><span class="lbl">チャンネル名</span><input class="field" value="${esc(b.name)}" maxlength="40" oninput="V2.brand('name',this.value)"></label>
     <div class="media"><div class="vtsthumb">${b.character ? `<img src="${esc(b.character)}" alt="">` : "なし"}</div>
      <div class="col" style="gap:8px"><label class="btn sm">${I("up")}立ち絵をアップロード<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onchange="V2.upload(this.files[0])"></label>
-      <button class="btn sm" onclick="V2.brand('character','${M.SAMPLE_CHARA}')">見本に戻す</button>
-      <button class="btn sm ghost" onclick="V2.brand('character','')">立ち絵なし</button>
-      <p class="hint">背景を透過した PNG がおすすめです（10MBまで）。</p></div></div>
+      <button class="btn sm" onclick="V2.brand('character','${M.SAMPLE_CHARA}')">見本の立ち絵を使う</button>
+      ${b.character ? `<button class="btn sm ghost" onclick="V2.brand('character','')">立ち絵なし</button>` : ""}
+      <p class="hint">背景を透過した PNG がおすすめです（10MBまで）。${b.character === M.SAMPLE_CHARA ? "<b>いまは見本の立ち絵です。配信ではご自分の立ち絵に替えてください。</b>" : ""}</p></div></div>
+    <div class="avatarrow" id="avatarRow"><div class="avatarthumb ${b.avatar ? "own" : ""}" style="background-image:${b.avatar || b.character ? `url('${esc(b.avatar || b.character)}')` : "none"}"></div>
+     <div class="col" style="gap:6px;min-width:0"><span class="lbl" style="margin:0">アイコン（左下に表示）</span><span class="hint">${b.avatar ? "アップロードした画像を使っています" : b.character ? "いまは立ち絵の顔のあたりを使っています" : "未設定です（立ち絵か、アイコン用の画像を選ぶと表示されます）"}。OBSには映りません。</span>
+      <div class="row wrap" style="gap:8px"><label class="btn sm">${I("up")}アイコンを選ぶ<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onchange="V2.avatarUpload(this.files[0]);this.value=''"></label>${b.avatar ? `<button class="btn sm ghost" onclick="V2.brand('avatar','')">立ち絵を使う</button>` : ""}</div></div></div>
    </section>
    <section class="card col" data-tour="vtsimg">${chead("VTube Studio のモデル", "「VTube Studio のモデル」を映すシーンで、スタジオと「本番の見え方」に薄く表示する目安です（OBSには映りません）。")}
     <label><span class="lbl">モデル名（メモ）</span><input class="field" value="${esc(b.vtsModel)}" maxlength="60" oninput="V2.brand('vtsModel',this.value)" placeholder="例：ゆきの_v2"></label>
@@ -1239,12 +1242,7 @@
 
   // ---------- 本番の見え方 (what OBS will show, scene by scene) ----------
   // Uses the OBS renderer (preview off), so guides like the VTube Studio box
-  // disappear exactly as they do in the output. Comments are samples.
-  const SAMPLE_COMMENTS = [
-    { name: "視聴者A", text: "こんばんは！" },
-    { name: "視聴者B", text: "待ってました〜" },
-    { name: "視聴者C", text: "初見です！" },
-  ];
+  // disappear exactly as they do in the output.
   const PV = { el: null, key: null, timer: null, tick: null, show: null, model: true };
   function pvFit() {
     if (!PV.el) return;
@@ -1254,7 +1252,7 @@
   function pvDraw(key, animate) {
     const s = PV.show;
     const sc = sceneOf(s, key);
-    const html = R.html(s, S.brand, { ...M.defaultLive(), scene: key }, key, { comments: SAMPLE_COMMENTS });
+    const html = R.html(s, S.brand, { ...M.defaultLive(), scene: key }, key, {});
     const wrap = PV.el.querySelector(".pvwrap");
     const layer = document.createElement("div");
     layer.className = "pvlayer";
@@ -1273,7 +1271,7 @@
     PV.el.querySelector(".pvnote").innerHTML = [
       vtsNote ? (sc.vts === "hidden" ? `🎥 このシーンでは VTube Studio のモデルを隠します。` : `🎥 立ち絵の場所には、OBSで重ねた VTube Studio のモデルが映ります（位置：${esc(M.VTS_POS[sc.vts])}）。重ねて表示しているのはイメージで、OBS用URLには含まれません。`) : sc.parts.chara !== false && M.slotsFor(s, sc).chara ? "🖼 立ち絵の画像がそのまま映ります。" : "",
       M.slotsFor(s, sc).frame ? "🎮 枠の中は透明です。OBSでゲーム画面を下に重ねてください。" : "",
-      M.slotsFor(s, sc).comments ? "💬 コメントは見本です。" : "",
+      M.slotsFor(s, sc).comments ? "💬 標準のコメント欄はOBSには映りません。わんコメなどのウィジェットをマイパーツに登録し、スタジオの「標準のコメント欄と入れ替える」で置いてください。" : "",
       `切り替えの演出：${esc(M.TRANSITIONS[sc.transition])}`,
     ].filter(Boolean).map((t) => `<span>${t}</span>`).join("");
     for (const b of PV.el.querySelectorAll(".pvscenes button")) b.classList.toggle("on", b.dataset.k === key);
@@ -1451,7 +1449,7 @@
       const pop = document.createElement("div");
       pop.id = "acctPop";
       pop.className = "ddpop acct";
-      pop.innerHTML = `<div class="acctname">${esc(S.user.name || "")}${S.user.guest ? "（ゲスト）" : ""}</div><button type="button" data-a="logout"><b>ログアウト</b></button><button type="button" data-a="delete" class="danger"><b>アカウントとデータを削除</b><em>番組・ブランドキット・アップロードした画像がすべて消えます</em></button>`;
+      pop.innerHTML = `<div class="acctname">${esc(S.user.name || "")}${S.user.guest ? "（ゲスト）" : ""}</div><button type="button" data-a="icon"><b>アイコンを変える</b><em>ブランドキットで、立ち絵とは別の画像を選べます</em></button><button type="button" data-a="logout"><b>ログアウト</b></button><button type="button" data-a="delete" class="danger"><b>アカウントとデータを削除</b><em>番組・ブランドキット・アップロードした画像がすべて消えます</em></button>`;
       document.body.append(pop);
       const r = btn.getBoundingClientRect();
       pop.style.left = r.right + 10 + "px";
@@ -1462,6 +1460,11 @@
       pop.addEventListener("click", async (e) => {
         const a = e.target.closest("[data-a]")?.dataset.a;
         if (!a) return;
+        if (a === "icon") {
+          pop.remove();
+          location.hash = "#/brand";
+          return setTimeout(() => document.getElementById("avatarRow")?.scrollIntoView({ block: "center" }), 80);
+        }
         try {
           if (a === "logout") {
             await api("/auth/logout", "POST");
@@ -1871,6 +1874,17 @@
       render();
     },
     vtsGrab,
+    async avatarUpload(file) {
+      if (!file) return;
+      try {
+        S.brand.avatar = await uploadImage(file);
+        saveBrand();
+        render();
+        toast("アイコンを変えました");
+      } catch (e) {
+        toast(e.message);
+      }
+    },
     async vtsUpload(file) {
       if (!file) return;
       try {

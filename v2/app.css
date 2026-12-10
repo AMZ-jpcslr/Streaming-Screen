@@ -413,3 +413,26 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bac
 .ddpop.acct{min-width:260px}
 .ddpop.acct .acctname{padding:8px 12px 6px;font-weight:700;font-size:13px;color:var(--ink3);border-bottom:1px solid var(--line);margin-bottom:4px}
 .ddpop.acct button.danger b{color:#C0392B}
+
+/* icon (avatar): an uploaded icon is a square picture, the 立ち絵 fallback shows the face */
+.nav .me.own{background-size:cover;background-position:center}
+.avatarrow{display:flex;gap:14px;align-items:center;padding-top:12px;border-top:1px solid var(--line)}
+.avatarthumb{width:64px;height:64px;flex:none;border-radius:50%;background:#7B6CF6 no-repeat 50% 12%/180% auto;border:2px solid var(--line)}
+.avatarthumb.own{background-size:cover;background-position:center}
+
+/* phone: the side nav becomes a tab bar at the bottom */
+@media (max-width: 760px){
+  .app>.nav{display:flex;position:fixed;left:0;right:0;bottom:0;flex-direction:row;justify-content:space-around;align-items:center;padding:4px 4px calc(4px + env(safe-area-inset-bottom));gap:0;height:auto;z-index:40;box-shadow:0 -6px 20px #0003}
+  .app>.nav .logo,.app>.nav .sp,.app>.nav .help{display:none}
+  .app>.nav a{width:auto;flex:1;min-width:0;padding:6px 0 4px;gap:3px}
+  .app>.nav a span{writing-mode:horizontal-tb;font-size:10px;letter-spacing:0;white-space:nowrap}
+  .app>.nav a svg.i{width:20px;height:20px}
+  .app>.nav .me{width:30px;height:30px;flex:none;margin:0 6px}
+  .main{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+  .studio{height:auto;min-height:100vh}
+  #toast{bottom:84px}
+  .mainstage{min-width:0}
+  .stop{overflow-x:auto}
+  .canvaswrap{max-width:100%;overflow:hidden}
+  .sw{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
