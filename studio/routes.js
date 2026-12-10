@@ -157,7 +157,13 @@ module.exports = function mountStudio(app, { db, hub, requireUser, dataDir, feat
     else if (/^GIF8[79]a$/.test(b?.subarray(0, 6).toString())) ext = "gif";
     else if (b?.subarray(0, 4).toString() === "RIFF" && b?.subarray(8, 12).toString() === "WEBP") ext = "webp";
     else if (b?.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3]))) ext = "webm";
-    else if (b?.subarray(4, 8).toString() === "ftyp") ext = "mp4";
+    else if (b?.subarray(4, 8).toString() === "ftyp") {
+      // ftyp is shared by MP4, MOV and iPhone photos (HEIC/AVIF): only real MP4 brands pass.
+      const brand = b.subarray(8, 12).toString();
+      if (/^(heic|heix|hevc|heim|heis|mif1|msf1|avif|avis)$/.test(brand))
+        return res.status(400).json({ error: "HEIC / AVIF 画像は使えません。PNG か JPEG に書き出してからアップロードしてください" });
+      if (/^(isom|iso[2-9]|mp41|mp42|avc1|dash|M4V |mmp4|f4v )$/.test(brand)) ext = "mp4";
+    }
     if (!ext) return res.status(400).json({ error: "PNG / JPEG / GIF / WebP 画像、または WebM / MP4 動画を選択してください" });
     if (!["webm", "mp4"].includes(ext) && b.length > 10 * 1024 * 1024) return res.status(400).json({ error: "画像は10MBまでです" });
     const dir = userImageDir(req.user.id);

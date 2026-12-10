@@ -119,7 +119,11 @@ module.exports = function mountV2(app, { db, hub, requireUser, currentUser, gues
     next();
   }
   const brandOf = (uid) => store.brand(uid) || M.defaultBrand();
-  const pushShow = (uid, s) => hub.publish(uid, "v2show", { show: s.data, live: s.live }, tag(s.id));
+  // Edits reach the OBS output and any open live desk (e.g. on the phone).
+  const pushShow = (uid, s) => {
+    hub.publish(uid, "v2show", { show: s.data, live: s.live }, tag(s.id));
+    hub.publish(uid, "v2show", { show: s.data, live: s.live }, `${tag(s.id)}:desk`);
+  };
 
   app.get("/api/v2/state", requireUser, (req, res) => {
     seed(store, req.user.id);
@@ -134,6 +138,7 @@ module.exports = function mountV2(app, { db, hub, requireUser, currentUser, gues
   app.post("/api/v2/shows", requireUser, express.json({ limit: "64kb" }), (req, res) => {
     if (store.count(req.user.id) >= MAX_SHOWS) return res.status(400).json({ error: `番組は${MAX_SHOWS}個までです` });
     const src = req.body?.copyFrom ? store.show(req.user.id, req.body.copyFrom) : null;
+    if (req.body?.copyFrom && !src) return res.status(404).json({ error: "複製元の番組が見つかりません" });
     const data = src ? { ...src.data, title: `${src.data.title}（コピー）` } : M.newShow(req.body || {}, brandOf(req.user.id));
     res.json(out(store.create(req.user.id, M.normalizeShow(data))));
   });
@@ -188,6 +193,11 @@ module.exports = function mountV2(app, { db, hub, requireUser, currentUser, gues
   app.get("/api/v2/output/:key", byKey, (req, res) => res.set("Cache-Control", "no-store").json(payload(req.show)));
   app.get("/api/v2/output/:key/events", byKey, (req, res) => {
     hub.attach(req.show.userId, req, res, [["v2all", payload(req.show)]], tag(req.show.id));
+  });
+
+  // Broken JSON or a too-large body: answer in JSON so the app can show it.
+  app.use(["/api/v2"], (err, _req, res, _next) => {
+    res.status(err.status || 500).json({ error: err.type === "entity.too.large" ? "データが大きすぎます" : "データを処理できませんでした" });
   });
 
   return { store };

@@ -82,9 +82,11 @@
   const PARTS = {
     title(b, ctx) {
       const icon = { song: "🎤", talk: "☕", game: "🎮", asmr: "🌙", anniv: "🎉", free: "✦" }[ctx.show.kind];
-      const fs = Math.min(b.h * 0.5, 54);
       const text = ctx.show.kind === "game" && ctx.show.gameTitle ? `${ctx.show.title} ／ ${ctx.show.gameTitle}` : ctx.show.title;
-      return `<div class="glass" style="position:absolute;inset:0;border-radius:${b.vertical ? 28 : b.h / 2}px"></div><div class="head ${b.vertical ? "vert" : ""}" style="position:absolute;inset:0;display:flex;align-items:center;${b.vertical ? "justify-content:center;" : ""}padding:0 ${b.h * 0.45}px;font-size:${fs}px;white-space:nowrap;overflow:hidden">${icon} ${esc(text)}</div>`;
+      // Long Japanese titles shrink to fit (about 1em per character), down to a readable minimum.
+      const room = (b.vertical ? b.h - 60 : b.w - b.h * 0.9) / ([...text].length + 2);
+      const fs = Math.max(24, Math.min(b.vertical ? b.w * 0.5 : b.h * 0.5, 54, room));
+      return `<div class="glass" style="position:absolute;inset:0;border-radius:${b.vertical ? 28 : b.h / 2}px"></div><div class="head ${b.vertical ? "vert" : ""}" style="position:absolute;inset:0;display:flex;align-items:center;${b.vertical ? "justify-content:center;" : ""}padding:0 ${b.h * 0.45}px;font-size:${fs}px;white-space:nowrap;overflow:hidden"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis">${icon} ${esc(text)}</span></div>`;
     },
     chara(b, ctx) {
       if (ctx.scene.chara === "vts") {
@@ -124,7 +126,7 @@
       const list = ctx.comments.slice(-Math.max(1, Math.floor((b.h - 80) / 100)));
       return `<div class="glass" style="position:absolute;inset:0"></div><div class="tagline" style="position:absolute;left:36px;top:24px;font-size:24px">COMMENT</div><div data-comments style="position:absolute;left:30px;right:30px;top:76px;bottom:20px;overflow:hidden;font-size:26px;display:flex;flex-direction:column;justify-content:flex-end">${list
         .map((c) => `<div class="cm"><b>${esc(c.name)}</b>${esc(c.text)}</div>`)
-        .join("") || (ctx.preview ? `<div style="opacity:.6;font-size:22px">YouTubeのコメントがここに流れます</div>` : "")}</div>`;
+        .join("") || (ctx.preview ? `<div style="opacity:.6;font-size:22px;line-height:1.5">コメント欄の場所です。わんコメなどのコメントウィジェットをマイパーツに登録して入れ替えてください</div>` : "")}</div>`;
     },
     next(b, ctx) {
       const n = ctx.show.next;
@@ -171,11 +173,12 @@
     const ctx = { show, brand, live, scene, preview: !!opts.preview, comments: opts.comments || [], now: opts.now || Date.now() };
     const slots = M.slotsFor(show, scene);
     const seed = { wait: 1, op: 2, main: 3, brb: 5, end: 4 }[scene.key];
-    // The game frame is a hole: OBS puts the game capture under the overlay.
+    // The game frame is a hole: OBS puts the game capture under the overlay,
+    // so neither the background nor the decorations may cover it.
     const f = slots.frame && !opts.preview ? slots.frame : null;
     const hole = f ? `clip-path:polygon(0 0,0 100%,${f.x}px 100%,${f.x}px ${f.y}px,${f.x + f.w}px ${f.y}px,${f.x + f.w}px ${f.y + f.h}px,${f.x}px ${f.y + f.h}px,${f.x}px 100%,100% 100%,100% 0)` : "";
     const bg = bgLayer(brand, scene, hole);
-    let out = `<div class="v2ov ${scene.key}${bg.tone === "light" ? " lightbg" : ""}" style="${vars(brand)}">${bg.html}${motifs(brand, seed)}`;
+    let out = `<div class="v2ov ${scene.key}${bg.tone === "light" ? " lightbg" : ""}" style="${vars(brand)}">${bg.html}<div style="position:absolute;inset:0;pointer-events:none;${hole}">${motifs(brand, seed)}</div>`;
     // Own parts: "back" ones sit behind the built-in parts, "front" on top.
     const own = (layer) =>
       (scene.extras || [])

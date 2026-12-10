@@ -267,3 +267,38 @@ test("backgrounds: templates, own pictures/videos and colours; scene overrides b
   main.bg = M.normalizeBg({ kind: "color", c1: "#000000", c2: "#FF0000", angle: 90 });
   assert.match(html(show), /linear-gradient\(90deg,#000000,#FF0000\)/);
 });
+
+test("copying someone else's show fails; broken JSON answers in JSON", async () => {
+  const a = await login("v2qa1");
+  const b = await login("v2qa2");
+  const id = (await a.json("/api/v2/shows", "POST", { kind: "talk" })).body.id;
+  assert.equal((await b.json("/api/v2/shows", "POST", { copyFrom: id })).status, 404);
+  const r = await b("/api/v2/brand", { method: "PUT", headers: { "Content-Type": "application/json" }, body: "{bad" });
+  assert.equal(r.status, 400);
+  assert.ok((await r.json()).error);
+});
+
+test("iPhone photos (HEIC) are not stored as MP4 video", async () => {
+  const a = await login("v2qa3");
+  const up = async (bytes) => {
+    const fd = new FormData();
+    fd.append("image", new Blob([bytes]), "x");
+    const r = await a("/api/images", { method: "POST", body: fd });
+    return { status: r.status, body: await r.json() };
+  };
+  const heic = await up(Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from("ftypheic"), Buffer.alloc(12)]));
+  assert.equal(heic.status, 400);
+  assert.match(heic.body.error, /HEIC/);
+  const mp4 = await up(Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from("ftypisom"), Buffer.alloc(12)]));
+  assert.equal(mp4.status, 200);
+  assert.match(mp4.body.url, /\.mp4$/);
+});
+
+test("long titles shrink in the output instead of being cut", () => {
+  globalThis.V2Model = M;
+  require("../v2/render.js");
+  const show = M.normalizeShow({ kind: "talk", title: "あ".repeat(60) });
+  const html = globalThis.V2Render.html(show, M.defaultBrand(), M.defaultLive(), "main");
+  const fs = Number(/font-size:([\d.]+)px;white-space:nowrap;overflow:hidden"><span/.exec(html)[1]);
+  assert.ok(fs < 54 && fs >= 24, `title font ${fs}`);
+});
