@@ -46,6 +46,19 @@ let server, svc, browser;
   await page.screenshot({ path: path.join(outDir, "v2-login.png") });
   console.log("captured v2-login.png");
 
+  // New accounts start empty; make the example show used in the screenshots.
+  await page.goto(`${base}/v2#/`);
+  await page.waitForSelector("#root main", { state: "visible" });
+  await page.evaluate(() => {
+    const at = new Date(Date.now() + 86400e3);
+    at.setHours(21, 0, 0, 0);
+    return fetch("/api/v2/shows", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kind: "song", title: "冬のバラード縛り歌枠", startAt: at.toISOString(), setlist: ["星降る夜に", "粉雪のメロディ", "ホワイトアウト", "ひだまりの歌", "また明日ね"], next: { when: "12/15 21:00", title: "クリスマス直前 雑談＆歌" } }),
+    });
+  });
+  await page.goto(`${base}/v2?_=1#/`);
   await shot("#/", "v2-home.png");
   const { shows } = await page.evaluate(() => fetch("/api/v2/state").then((r) => r.json()));
   const show = shows[0];

@@ -44,14 +44,14 @@ test("model fills defaults and drops bad values", () => {
   assert.equal(brand.colors.main, "#7B6CF6");
 });
 
-test("new user gets a brand and a sample show; shows are private", async () => {
+test("new user gets a brand and no sample show; shows are private", async () => {
   const a = await login("v2a");
   const b = await login("v2b");
   const st = await a.json("/api/v2/state");
   assert.equal(st.status, 200);
-  assert.equal(st.body.shows.length, 1);
-  assert.equal(st.body.shows[0].kind, "song");
-  const id = st.body.shows[0].id;
+  assert.equal(st.body.shows.length, 0);
+  assert.equal(st.body.brand.name, M.defaultBrand().name);
+  const id = (await a.json("/api/v2/shows", "POST", { kind: "song" })).body.id;
   assert.equal((await b.json(`/api/v2/shows/${id}`, "PUT", {})).status, 404);
   assert.equal((await b.json(`/api/v2/shows/${id}/live`, "POST", { scene: "end" })).status, 404);
 });
@@ -146,4 +146,23 @@ test("立ち絵 can be the VTube Studio model: guide in the studio, nothing in O
   assert.doesNotMatch(R.html(show, brand, live, "main"), /abc\.png|sample-chara/);
   assert.match(R.html(show, brand, live, "main", { preview: true }), /abc\.png/);
   assert.match(R.html(show, brand, live, "wait"), /sample-chara/);
+});
+
+test("untouched sample shows from earlier versions are removed on start; edited ones stay", () => {
+  const { DatabaseSync } = require("node:sqlite");
+  const { openStore } = require("../v2/routes");
+  const raw = new DatabaseSync(":memory:");
+  raw.exec("CREATE TABLE users (id INTEGER PRIMARY KEY)");
+  raw.exec("INSERT INTO users (id) VALUES (1)");
+  const store = openStore(raw);
+  const sample = M.newShow({ kind: "song", title: "冬のバラード縛り歌枠" });
+  const untouched = store.create(1, sample);
+  const edited = store.create(1, sample);
+  raw.prepare("UPDATE v2_shows SET updated_at = datetime('now', '+1 minute') WHERE id = ?").run(edited.id);
+  const used = store.create(1, sample, { ...M.defaultLive(), scene: "main" });
+  const mine = store.create(1, M.newShow({ kind: "talk", title: "雑談" }));
+  openStore(raw);
+  const left = store.shows(1).map((s) => s.id).sort();
+  assert.deepEqual(left, [edited.id, used.id, mine.id].sort());
+  assert.ok(!left.includes(untouched.id));
 });
