@@ -153,7 +153,7 @@
       <button class="btn" onclick="V2.copyUrl(${s.id})">${I("copy")}OBS用URLをコピー</button>
       <span class="muted" style="font-weight:700;color:var(--take)">${I("check")} OBSには1本のURLで全シーンが切り替わります</span>
      </div></section>`
-        : `<section class="card hero empty">まだ番組がありません。右の「新しい番組をつくる」から始めましょう。</section>`
+        : `<section class="card hero firstshow"><div class="eyebrow" style="color:var(--shu)">はじめに</div><h2 class="min" style="font-size:28px;margin:8px 0 6px">最初の番組をつくりましょう</h2><p class="muted" style="margin:0 0 18px;line-height:1.8">配信の種類を選んでタイトルと開始日時を入れるだけで、待機からエンディングまでの画面が一式できあがります。</p><a class="btn shu" href="#/new">${I("plus")}番組をつくる</a></section>`
     }
     <section><div class="row"><h2 class="h2">これまでの番組</h2><span class="muted">複製すると段取りと見た目をそのまま使えます</span></div>
      ${others.length ? `<div class="past">${others.map((x) => `<div class="card"><a href="#/studio/${x.id}">${stage(x, "main")}</a><div class="row">${kindTag(x.kind)}<b style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.title)}</b></div><div class="row"><span class="muted">${fmtDate(x.startAt)}</span><span class="spacer"></span><button class="btn sm" onclick="V2.dup(${x.id})">${I("dup")}もう一度使う</button></div></div>`).join("")}</div>` : `<div class="empty" style="margin-top:12px">番組をつくると、ここに並びます</div>`}
@@ -769,7 +769,10 @@
     if (!all) return toast("この画面の案内はありません");
     tourEnd(false);
     T.name = name;
+    // Steps with a target need it on screen; a screen with none of them
+    // (e.g. "番組が見つかりません") gets no tour and stays unseen.
     T.steps = all.filter(([sel]) => !sel || tourVisible(sel));
+    if (!T.steps.some(([sel]) => sel)) return (T.name = null);
     T.i = 0;
     T.el = document.createElement("div");
     T.el.id = "tour";

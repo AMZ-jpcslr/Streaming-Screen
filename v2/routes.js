@@ -9,6 +9,7 @@ const M = require("./model");
 
 const KEY_RE = /^[\w-]{32}$/;
 const MAX_SHOWS = 30;
+const SAMPLE_TITLE = "冬のバラード縛り歌枠";
 const newKey = () => crypto.randomBytes(24).toString("base64url");
 
 function openStore(raw) {
@@ -29,6 +30,11 @@ function openStore(raw) {
     );
     CREATE INDEX IF NOT EXISTS v2_shows_by_user ON v2_shows(user_id, id);
   `);
+  // Earlier versions gave every new user a sample song show. Remove the ones
+  // nobody touched (never saved, never used on the live desk); edited ones stay.
+  raw
+    .prepare("DELETE FROM v2_shows WHERE json_extract(data, '$.title') = ? AND updated_at = created_at AND live = ?")
+    .run(SAMPLE_TITLE, JSON.stringify(M.defaultLive()));
   const q = {
     brand: raw.prepare("SELECT data FROM v2_brands WHERE user_id = ?"),
     saveBrand: raw.prepare(`INSERT INTO v2_brands (user_id, data) VALUES (?, ?)
@@ -73,25 +79,10 @@ function openStore(raw) {
   };
 }
 
-// A first-time user gets a brand and a sample show, so nothing starts empty.
+// A first-time user gets a brand; shows start empty (the home screen guides
+// them to make their first one).
 function seed(store, uid) {
-  if (store.brand(uid)) return;
-  store.saveBrand(uid, M.defaultBrand());
-  if (store.count(uid)) return;
-  const at = new Date();
-  at.setDate(at.getDate() + 1);
-  at.setHours(21, 0, 0, 0);
-  const next = new Date(at.getTime() + 4 * 86400e3);
-  store.create(
-    uid,
-    M.newShow({
-      kind: "song",
-      title: "冬のバラード縛り歌枠",
-      startAt: at.toISOString(),
-      setlist: ["星降る夜に", "粉雪のメロディ", "ホワイトアウト", "ひだまりの歌", "また明日ね"],
-      next: { when: `${next.getMonth() + 1}/${next.getDate()} 21:00`, title: "クリスマス直前 雑談＆歌" },
-    }),
-  );
+  if (!store.brand(uid)) store.saveBrand(uid, M.defaultBrand());
 }
 
 module.exports = function mountV2(app, { db, hub, requireUser, currentUser, guest = false }) {
