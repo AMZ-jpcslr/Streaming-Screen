@@ -447,8 +447,9 @@
      <div class="row wrap"><label class="btn sm ai">${I("up")}画像・動画をアップロード<input type="file" accept="image/png,image/jpeg,image/gif,image/webp,video/webm,video/mp4" hidden onchange="V2.partUpload(this.files[0]);this.value=''"></label>
       <span class="muted" style="font-size:12px">透過PNG・GIF・WebP（10MBまで）、WebM・MP4 動画（30MBまで、音なしでループ）</span></div>
      <div class="row wrap" style="gap:8px"><input class="field" id="partUrl" style="flex:2;min-width:220px" placeholder="ウィジェットのURL（わんコメ・StreamElements などのOBS用URL）"><input class="field" id="partUrlName" style="flex:1;min-width:120px" maxlength="30" placeholder="名前（例：コメント欄）"><button class="btn sm" onclick="V2.partAddUrl()">${I("plus")}URLを追加</button></div>
-     ${list.length ? `<div class="plist">${list.map((p) => `<div class="pitem"><div class="pthumb">${partThumb(p)}</div><div class="col" style="gap:4px;min-width:0;flex:1"><input class="field sm" value="${esc(p.name)}" maxlength="30" onchange="V2.partRename('${p.id}',this.value)"><span class="muted" style="font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${partIcon(p.kind)} ${esc(M.PART_KINDS[p.kind])}${p.kind === "embed" ? "・" + esc(p.src) : ""}</span></div><button class="btn sm ghost" title="削除" onclick="V2.partDel('${p.id}')">${I("trash")}</button></div>`).join("")}</div>` : `<div class="empty">まだありません。追加したパーツは、スタジオの「マイパーツ」から各シーンに置けます。</div>`}
-     <span class="muted" style="font-size:12px">${list.length} / ${M.MAX_PARTS}・置き方：スタジオで「マイパーツ」から追加し、「こだわり」で位置と大きさを調整します。</span></section>`;
+     ${list.length ? `<div class="plist">${list.map((p) => `<div class="pitem"><div class="pthumb">${partThumb(p)}</div><div class="col" style="gap:4px;min-width:0;flex:1"><input class="field sm" value="${esc(p.name)}" maxlength="30" onchange="V2.partRename('${p.id}',this.value)"><span class="muted" style="font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${partIcon(p.kind)} ${esc(M.PART_KINDS[p.kind])}${p.kind === "embed" ? "・" + esc(p.src) : ""}</span>${p.auto ? `<span class="autotag">いつも置く：${esc(autoScenes(p))}</span>` : ""}</div><button class="btn sm ghost" title="削除" onclick="V2.partDel('${p.id}')">${I("trash")}</button></div>`).join("")}</div>` : `<div class="empty">まだありません。追加したパーツは、スタジオの「マイパーツ」から各シーンに置けます。</div>`}
+     ${list.some((p) => p.auto) && S.shows.length ? `<div class="row wrap" style="gap:8px"><button class="btn sm" onclick="V2.partAutoAll()">${I("plus")}「いつも置く」パーツを今ある番組にも置く</button><span class="muted" style="font-size:12px">すでに置いてあるシーンはそのままです</span></div>` : ""}
+     <span class="muted" style="font-size:12px">${list.length} / ${M.MAX_PARTS}・一度登録すれば、どの番組でも使えます。スタジオで置いた後「いつも置く」にすると、新しく作る番組にも同じ位置で自動で入ります。</span></section>`;
   }
   // Studio panel: which own parts appear in this scene, and in front/behind.
   function scenePartsPanel(sc) {
@@ -458,10 +459,26 @@
       .map((p) => {
         const x = (sc.extras || []).find((e) => e.id === p.id);
         return `<div class="part col" style="align-items:stretch;gap:8px"><label class="row" style="gap:10px"><input type="checkbox" ${x ? "checked" : ""} onchange="V2.extra('${p.id}',this.checked)"><b style="flex:1">${partIcon(p.kind)} ${esc(p.name)}</b></label>
-         ${x ? `<div class="row wrap" style="gap:6px"><div class="seg"><button class="${x.layer === "back" ? "" : "on"}" onclick="V2.extraLayer('${p.id}','front')">前面</button><button class="${x.layer === "back" ? "on" : ""}" onclick="V2.extraLayer('${p.id}','back')">背面</button></div>${p.kind === "embed" ? `<button class="btn sm" onclick="V2.extraAsComments('${p.id}')">標準のコメント欄と入れ替える</button>` : ""}</div>` : ""}</div>`;
+         ${x ? `<div class="row wrap" style="gap:6px"><div class="seg"><button class="${x.layer === "back" ? "" : "on"}" onclick="V2.extraLayer('${p.id}','front')">前面</button><button class="${x.layer === "back" ? "on" : ""}" onclick="V2.extraLayer('${p.id}','back')">背面</button></div>${p.kind === "embed" ? `<button class="btn sm" onclick="V2.extraAsComments('${p.id}')">標準のコメント欄と入れ替える</button>` : ""}</div>
+         ${autoRow(p, sc)}` : ""}</div>`;
       })
       .join("")}</div><span class="muted" style="font-size:12px;line-height:1.6">位置と大きさは「こだわり」でドラッグして調整できます。</span></div>`;
   }
+  // What "いつもの置き方" would record for this part in this scene right now.
+  function autoNow(p, sc) {
+    const s = cur();
+    const x = (sc.extras || []).find((e) => e.id === p.id);
+    const b = M.slotsFor(s, sc)["x_" + p.id];
+    return { layer: x?.layer === "back" ? "back" : "front", box: { x: b.x, y: b.y, w: b.w, h: b.h }, ...(sc.parts?.comments === false && p.kind === "embed" ? { asComments: true } : {}) };
+  }
+  function autoRow(p, sc) {
+    const a = p.auto?.[sc.key];
+    const label = M.SCENES[sc.key].label;
+    const stale = a && JSON.stringify(a) !== JSON.stringify(autoNow(p, sc));
+    return `<label class="row autorow" style="gap:8px"><input type="checkbox" ${a ? "checked" : ""} onchange="V2.partAuto('${p.id}',this.checked)"><span style="flex:1">いつも置く（新しい番組の「${esc(label)}」にもこの位置で）</span></label>
+      ${stale ? `<button class="btn sm ghost" onclick="V2.partAuto('${p.id}',true)">いまの位置・大きさで記憶し直す</button>` : ""}`;
+  }
+  const autoScenes = (p) => M.SCENE_ORDER.filter((k) => p.auto?.[k]).map((k) => M.SCENES[k].label).join("・");
   const slotName = (n) => (n.startsWith("x_") ? (S.brand.parts || []).find((p) => "x_" + p.id === n)?.name || "マイパーツ" : M.SLOTS[n]);
 
   // ---------- brand ----------
@@ -1196,6 +1213,34 @@
       else delete sc.custom["x_" + id];
       saveShow(s);
       render();
+    },
+    // Remember (or forget) how this part sits in the current scene, so new
+    // shows get it automatically.
+    partAuto(id, on) {
+      const p = (S.brand.parts || []).find((x) => x.id === id);
+      const s = cur();
+      if (!p || !s) return;
+      const sc = sceneOf(s, S.ui.scene);
+      const auto = { ...(p.auto || {}) };
+      if (on) auto[sc.key] = autoNow(p, sc);
+      else delete auto[sc.key];
+      if (Object.keys(auto).length) p.auto = auto;
+      else delete p.auto;
+      saveBrand();
+      render();
+      toast(on ? `新しい番組の「${M.SCENES[sc.key].label}」にも自動で置きます` : "自動で置くのをやめました");
+    },
+    partAutoAll() {
+      let n = 0;
+      for (const sh of S.shows) {
+        const k = M.applyAutoParts(sh, S.brand.parts);
+        if (k) {
+          n += k;
+          saveShow(sh, true);
+        }
+      }
+      render();
+      toast(n ? `${n}か所に置きました` : "追加するところはありませんでした");
     },
     extraLayer(id, layer) {
       const s = cur();

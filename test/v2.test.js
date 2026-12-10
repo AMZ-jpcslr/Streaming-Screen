@@ -211,3 +211,31 @@ test("uploads accept WebM / MP4 videos for own parts", async () => {
   assert.match(mp4.body.url, /\.mp4$/);
   assert.equal((await send(Buffer.from("<html>"), "x.html")).status, 400);
 });
+
+test("own parts marked いつも置く are placed in every new show and can be pushed to old ones", async () => {
+  const a = await login("v2auto");
+  const json = (method, body) => ({ method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const old = await (await a("/api/v2/shows", json("POST", { kind: "talk" }))).json();
+  const brand = {
+    ...M.defaultBrand(),
+    parts: [
+      { id: "pemb0001", kind: "embed", src: "https://example.com/c", name: "わんコメ", auto: { main: { layer: "front", box: { x: 1400, y: 100, w: 480, h: 800 }, asComments: true }, bogus: { layer: "back" } } },
+      { id: "pimg0001", kind: "image", src: "/uploads/u/1/a.png", name: "ロゴ" },
+    ],
+  };
+  const saved = (await (await a("/api/v2/brand", json("PUT", brand))).json()).brand;
+  assert.deepEqual(Object.keys(saved.parts[0].auto), ["main"], "unknown scene keys are dropped");
+  assert.equal(saved.parts[1].auto, undefined);
+  const s = await (await a("/api/v2/shows", json("POST", { kind: "song" }))).json();
+  const main = (s.show || s).scenes ? (s.show || s).scenes.find((x) => x.key === "main") : null;
+  assert.ok(main, "show has a main scene");
+  assert.deepEqual(main.extras, [{ id: "pemb0001", layer: "front" }]);
+  assert.deepEqual(main.custom.x_pemb0001, { x: 1400, y: 100, w: 480, h: 800 });
+  assert.equal(main.parts.comments, false, "the widget replaces the built-in comments");
+  const op = (s.show || s).scenes.find((x) => x.key === "op");
+  assert.deepEqual(op.extras, []);
+  // Old shows: applyAutoParts adds once, and is a no-op the second time.
+  const oldShow = old.show || old;
+  assert.equal(M.applyAutoParts(oldShow, saved.parts), 1);
+  assert.equal(M.applyAutoParts(oldShow, saved.parts), 0);
+});

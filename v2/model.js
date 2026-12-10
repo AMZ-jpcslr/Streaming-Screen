@@ -105,6 +105,40 @@
   // looping videos, or a widget URL (comment list, alerts... e.g. わんコメ).
   const PART_KINDS = { image: "画像", video: "動画", embed: "ウィジェット（URL）" };
   const MAX_PARTS = 24;
+  // "いつもの置き方": per scene key, where a part goes in every new show
+  // (layer, remembered box, and whether it replaces the built-in comments).
+  function normalizeAuto(a) {
+    if (!a || typeof a !== "object") return null;
+    const out = {};
+    for (const k of SCENE_ORDER) {
+      const v = a[k];
+      if (!v || typeof v !== "object") continue;
+      const box = normalizeSlot(v.box);
+      out[k] = { layer: v.layer === "back" ? "back" : "front", ...(box ? { box: { x: box.x, y: box.y, w: box.w, h: box.h } } : {}), ...(v.asComments === true ? { asComments: true } : {}) };
+    }
+    return Object.keys(out).length ? out : null;
+  }
+  // Place the brand's "いつもの" parts into a show's scenes (skips ones that
+  // are already there). Returns how many placements were added.
+  function applyAutoParts(show, parts) {
+    let n = 0;
+    for (const p of Array.isArray(parts) ? parts : []) {
+      if (!p.auto) continue;
+      for (const sc of show.scenes || []) {
+        const a = p.auto[sc.key];
+        if (!a) continue;
+        sc.extras = sc.extras || [];
+        sc.custom = sc.custom || {};
+        sc.parts = sc.parts || {};
+        if (sc.extras.some((e) => e.id === p.id) || sc.extras.length >= 12) continue;
+        sc.extras.push({ id: p.id, layer: a.layer });
+        if (a.box) sc.custom["x_" + p.id] = { ...a.box };
+        if (a.asComments) sc.parts.comments = false;
+        n++;
+      }
+    }
+    return n;
+  }
   function normalizeParts(list) {
     const out = [], seen = new Set();
     for (const p of Array.isArray(list) ? list : []) {
@@ -113,7 +147,8 @@
       const src = kind === "embed" ? httpsUrl(p.src) : mediaUrl(p.src);
       if (!kind || !src) continue;
       seen.add(p.id);
-      out.push({ id: p.id, kind, src, name: str(p.name, 30, "").trim() || PART_KINDS[kind] });
+      const auto = normalizeAuto(p.auto);
+      out.push({ id: p.id, kind, src, name: str(p.name, 30, "").trim() || PART_KINDS[kind], ...(auto ? { auto } : {}) });
       if (out.length >= MAX_PARTS) break;
     }
     return out;
@@ -239,10 +274,10 @@
     };
   }
 
-  function newShow(input = {}) {
+  function newShow(input = {}, brand) {
     const kind = pick(input.kind, KINDS, "talk");
     const want = Array.isArray(input.scenes) ? input.scenes : SCENE_ORDER;
-    return normalizeShow({
+    const show = {
       kind,
       title: input.title || `${KINDS[kind].label}配信`,
       startAt: input.startAt,
@@ -251,7 +286,9 @@
       next: input.next || { when: "", title: "" },
       notices: input.notices,
       scenes: SCENE_ORDER.map((k) => ({ ...defaultScene(k, kind), on: want.includes(k) })),
-    });
+    };
+    if (brand) applyAutoParts(show, brand.parts);
+    return normalizeShow(show);
   }
 
   function normalizeSlot(v) {
@@ -347,7 +384,7 @@
     return out;
   }
 
-  const api = { KINDS, SCENES, SCENE_ORDER, LAYOUTS, CHARA_MODES, TRANSITIONS, VTS_POS, VTS_PRESETS, vtsTarget, normalizeVtsPos, FONTS, MOTIFS, SLOTS, TEXT_SLOTS, SAMPLE_CHARA, PART_KINDS, MAX_PARTS, normalizeParts, httpsUrl, defaultBrand, normalizeBrand, newShow, normalizeShow, defaultLive, normalizeLive, defaultSlots, slotsFor, defaultScene };
+  const api = { KINDS, SCENES, SCENE_ORDER, LAYOUTS, CHARA_MODES, TRANSITIONS, VTS_POS, VTS_PRESETS, vtsTarget, normalizeVtsPos, FONTS, MOTIFS, SLOTS, TEXT_SLOTS, SAMPLE_CHARA, PART_KINDS, MAX_PARTS, normalizeParts, applyAutoParts, httpsUrl, defaultBrand, normalizeBrand, newShow, normalizeShow, defaultLive, normalizeLive, defaultSlots, slotsFor, defaultScene };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.V2Model = api;
 })(typeof window !== "undefined" ? window : globalThis);
