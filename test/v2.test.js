@@ -40,7 +40,7 @@ test("model fills defaults and drops bad values", () => {
   assert.equal(main.minutes, 0);
   assert.deepEqual(main.custom.title, { x: 3840, y: 0, w: 20, h: 20 });
   const brand = M.normalizeBrand({ character: "https://evil.example/x.png", colors: { main: "red" } });
-  assert.equal(brand.character, M.SAMPLE_CHARA);
+  assert.equal(brand.character, "");
   assert.equal(brand.colors.main, "#7B6CF6");
 });
 
@@ -139,7 +139,7 @@ test("立ち絵 can be the VTube Studio model: guide in the studio, nothing in O
   assert.equal(show.scenes.find((s) => s.key === "main").chara, "vts");
   assert.equal(show.scenes.find((s) => s.key === "wait").chara, "image");
   assert.equal(M.normalizeShow({ scenes: [{ key: "main", chara: "nope" }] }).scenes.find((s) => s.key === "main").chara, "vts");
-  const brand = M.normalizeBrand({ vtsImage: "/uploads/u/1/abc.png" });
+  const brand = M.normalizeBrand({ vtsImage: "/uploads/u/1/abc.png", character: M.SAMPLE_CHARA });
   assert.equal(brand.vtsImage, "/uploads/u/1/abc.png");
   assert.equal(M.normalizeBrand({ vtsImage: "https://evil.example/x.png" }).vtsImage, "");
   const live = M.defaultLive();
@@ -301,4 +301,49 @@ test("long titles shrink in the output instead of being cut", () => {
   const html = globalThis.V2Render.html(show, M.defaultBrand(), M.defaultLive(), "main");
   const fs = Number(/font-size:([\d.]+)px;white-space:nowrap;overflow:hidden"><span/.exec(html)[1]);
   assert.ok(fs < 54 && fs >= 24, `title font ${fs}`);
+});
+
+test("new accounts start without the sample 立ち絵; the icon is separate", async () => {
+  const a = await login("v2qa4");
+  const st = (await a.json("/api/v2/state")).body;
+  assert.equal(st.brand.character, "");
+  assert.equal(st.brand.avatar, "");
+  const b = M.normalizeBrand({ character: M.SAMPLE_CHARA, avatar: "/uploads/u/1/abc-1.png" });
+  assert.equal(b.character, M.SAMPLE_CHARA);
+  assert.equal(b.avatar, "/uploads/u/1/abc-1.png");
+  assert.equal(M.normalizeBrand({ avatar: "https://evil.example/x.png" }).avatar, "");
+});
+
+test("the built-in comment box stays out of OBS until there are comments", () => {
+  globalThis.V2Model = M;
+  require("../v2/render.js");
+  const show = M.normalizeShow({ kind: "talk" });
+  const R = globalThis.V2Render;
+  const out = R.html(show, M.defaultBrand(), M.defaultLive(), "main");
+  assert.match(out, /data-slot="comments" [^>]*><\/div>/);
+  assert.match(R.html(show, M.defaultBrand(), M.defaultLive(), "main", { preview: true }), /OBSには映りません/);
+  assert.match(R.html(show, M.defaultBrand(), M.defaultLive(), "main", { comments: [{ name: "a", text: "こんにちは" }] }), /こんにちは/);
+});
+
+test("uploads nobody uses are cleaned up; used and fresh ones stay", async () => {
+  const a = await login("v2qa5");
+  await a.json("/api/v2/state");
+  const png = Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), Buffer.alloc(16)]);
+  const up = async () => {
+    const fd = new FormData();
+    fd.append("image", new Blob([png]), "x.png");
+    return (await (await a("/api/images", { method: "POST", body: fd })).json()).url;
+  };
+  const used = await up();
+  const old = await up();
+  const brand = (await a.json("/api/v2/state")).body.brand;
+  assert.equal((await a.json("/api/v2/brand", "PUT", { ...brand, character: used })).status, 200);
+  // Make both look older than the grace period.
+  const file = (u) => path.join(dir, "images", u.split("/")[3], u.split("/")[4]);
+  const past = new Date(Date.now() - 3600e3);
+  for (const u of [used, old]) fs.utimesSync(file(u), past, past);
+  const fresh = await up(); // triggers the clean-up
+  assert.ok(fs.existsSync(file(used)));
+  assert.ok(!fs.existsSync(file(old)));
+  assert.ok(fs.existsSync(file(fresh)));
 });

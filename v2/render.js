@@ -124,9 +124,16 @@
     },
     comments(b, ctx) {
       const list = ctx.comments.slice(-Math.max(1, Math.floor((b.h - 80) / 100)));
+      // Without comments (YouTube features off) the built-in box stays out of
+      // OBS: an empty frame on stream looks broken. The studio shows where it
+      // is and how to fill it with a comment widget (わんコメ etc.).
+      if (!list.length)
+        return ctx.preview
+          ? `<div style="position:absolute;inset:0;border:3px dashed #ffffff77;border-radius:24px;background:#0004;display:flex;flex-direction:column;justify-content:center;gap:10px;padding:24px;text-align:center"><div class="tagline" style="font-size:24px">COMMENT</div><div style="font:700 22px var(--fb);line-height:1.55;opacity:.85">OBSには映りません<br>わんコメなどのコメントウィジェットをマイパーツに登録して入れ替えてください</div></div>`
+          : "";
       return `<div class="glass" style="position:absolute;inset:0"></div><div class="tagline" style="position:absolute;left:36px;top:24px;font-size:24px">COMMENT</div><div data-comments style="position:absolute;left:30px;right:30px;top:76px;bottom:20px;overflow:hidden;font-size:26px;display:flex;flex-direction:column;justify-content:flex-end">${list
         .map((c) => `<div class="cm"><b>${esc(c.name)}</b>${esc(c.text)}</div>`)
-        .join("") || (ctx.preview ? `<div style="opacity:.6;font-size:22px;line-height:1.5">コメント欄の場所です。わんコメなどのコメントウィジェットをマイパーツに登録して入れ替えてください</div>` : "")}</div>`;
+        .join("")}</div>`;
     },
     next(b, ctx) {
       const n = ctx.show.next;
