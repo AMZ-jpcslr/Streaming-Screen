@@ -21,7 +21,13 @@ module.exports = function mountStudio(app, { db, hub, requireUser, dataDir, feat
   // Image URLs contain a random UUID so they are safe to serve publicly to OBS.
   app.use("/uploads/u", express.static(imageRoot, imageHeaders));
 
-  app.get("/studio", requireUser, (_, res) => res.sendFile(path.join(__dirname, "editor.html")));
+  // The new studio (v2) is the main editor now; the old one stays at
+  // /studio/legacy (YouTube linking still lives there), and /studio forwards.
+  app.get("/studio/legacy", requireUser, (_, res) => res.sendFile(path.join(__dirname, "editor.html")));
+  app.get("/studio", (req, res) => {
+    const q = req.originalUrl.indexOf("?");
+    res.redirect(q >= 0 && /[?&]youtube=/.test(req.originalUrl) ? "/studio/legacy" + req.originalUrl.slice(q) : "/v2");
+  });
   app.get("/overlay", (_, res) => res.sendFile(path.join(__dirname, "overlay-moved.html")));
   app.get("/overlay/:key", (req, res) => {
     if (!KEY_RE.test(req.params.key)) return res.status(404).end();

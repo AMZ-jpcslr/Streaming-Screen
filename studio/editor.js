@@ -1547,6 +1547,6 @@ $("delete-account").onclick = async () => {
     "missing-permission": "YouTubeの権限が付与されませんでした。もう一度連携し、許可にチェックを入れてください",
   };
   if (messages[p]) setTimeout(() => status(messages[p], p !== "connected"), 600);
-  if (p) window.history.replaceState(null, "", "/studio");
+  if (p) window.history.replaceState(null, "", "/studio/legacy");
 }
 

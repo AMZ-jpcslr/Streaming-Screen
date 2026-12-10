@@ -103,7 +103,14 @@ test("templates produce valid scenes", () => {
 });
 
 test("editor and APIs require login; public pages are open", async () => {
-  assert.equal((await fetch(base + "/studio", { redirect: "manual" })).status, 302);
+  // /studio forwards to the new studio; the old editor lives at /studio/legacy
+  const fwd = await fetch(base + "/studio", { redirect: "manual" });
+  assert.equal(fwd.status, 302);
+  assert.equal(fwd.headers.get("location"), "/v2");
+  assert.equal((await fetch(base + "/studio?youtube=connected", { redirect: "manual" })).headers.get("location"), "/studio/legacy?youtube=connected");
+  assert.equal((await fetch(base + "/studio/legacy", { redirect: "manual" })).headers.get("location"), "/?login=required");
+  assert.equal((await fetch(base + "/v2", { redirect: "manual" })).headers.get("location"), "/?login=required");
+  assert.equal((await fetch(base + "/v2/guest", { redirect: "manual" })).status, 404);
   assert.equal((await fetch(base + "/api/scene")).status, 401);
   assert.equal((await fetch(base + "/api/scene", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(scene()) })).status, 401);
   for (const url of ["/", "/privacy", "/terms", "/studio-assets/render.js", "/health"]) assert.equal((await fetch(base + url)).status, 200, url);
