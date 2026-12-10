@@ -91,6 +91,7 @@
   const nav = (on) => {
     const s = nextShow();
     const items = [
+      ["setup", "セットアップ", "#/setup"],
       ["home", "ホーム", "#/"],
       ["show", "番組", "#/shows"],
       ["studio", "スタジオ", s ? `#/studio/${s.id}` : "#/new"],
@@ -348,6 +349,90 @@
    ${sel.length ? `<button class="btn sm" onclick="V2.resetSel()">${I("undo")}選んだパーツを元の位置に戻す</button>` : ""}
    <button class="btn sm ghost" onclick="V2.resetAll()">このシーンの調整をすべて元に戻す</button>`;
   }
+
+  // ---------- setup (first login, and any time from the nav) ----------
+  // One place for the things every streamer sets once: channel, VTube Studio,
+  // model / 立ち絵, brand colours and the OBS sources. Progress is per browser.
+  const SETUP = [
+    ["channel", "チャンネル"],
+    ["vts", "VTube Studio をつなぐ"],
+    ["model", "モデルと立ち絵"],
+    ["colors", "ブランドカラーと文字"],
+    ["obs", "OBS の準備"],
+  ];
+  const ls = {
+    get: (k) => {
+      try {
+        return localStorage.getItem(k);
+      } catch {
+        return null;
+      }
+    },
+    set: (k, v) => {
+      try {
+        localStorage.setItem(k, v);
+      } catch {}
+    },
+  };
+  const setupStep = () => Math.max(0, Math.min(SETUP.length - 1, Number(S.ui.setupStep ?? ls.get("ss.setup.step") ?? 0) || 0));
+  const setupDone = () => ls.get("ss.setup.done") === "1";
+  function setupBody(key) {
+    const b = S.brand;
+    const sample = nextShow() || M.newShow({ kind: "talk", title: `${b.name}の雑談` });
+    if (key === "channel")
+      return `<h2 class="h2">チャンネルの名前</h2><p class="muted">ホームのあいさつや、番組のタイトルの例に使います。あとから「ブランド」で変えられます。</p>
+       <label><span class="lbl">チャンネル名</span><input class="field" value="${esc(b.name)}" maxlength="40" oninput="V2.brand('name',this.value)" placeholder="例：ゆきのチャンネル"></label>
+       <div class="tipbox">${I("check")}<div>このセットアップは、左の「セットアップ」からいつでも開き直せます。途中でやめても、進んだところまで覚えています。</div></div>`;
+    if (key === "vts")
+      return `<h2 class="h2">VTube Studio をつなぐ</h2><p class="muted">つなぐと、本番卓でシーンを切り替えたときにモデルの位置や大きさ、表情を自動で変えられます。配信に使うPCのこの画面から接続してください。</p>
+       <ol class="howto"><li>VTube Studio を起動する</li><li>VTube Studio の設定（歯車）で<b>「API を開始（プラグインを許可）」</b>をオンにする（ポートは 8001 のまま）</li><li>下の「VTube Studio につなぐ」を押す</li><li>VTube Studio に出る確認で<b>「許可」</b>を押す</li></ol>
+       <div class="row wrap"><button class="btn ${vts.ok ? "" : "shu"}" onclick="V2.setupVts()">${I("vts")}${vts.ok ? "もう一度読み込む" : "VTube Studio につなぐ"}</button>
+        <span class="pill"><span class="d ${vts.ok ? "" : "off"}"></span>${vts.ok ? `つながっています${vts.modelName ? `（モデル：${esc(vts.modelName)}）` : ""}` : "まだつながっていません"}</span></div>
+       <p class="muted" style="font-size:12px">VTube Studio を使わない場合は「次へ」で進んでください。つなぐのは本番卓の「VTS つなぐ」からでもできます。</p>`;
+    if (key === "model")
+      return `<h2 class="h2">モデルと立ち絵</h2><p class="muted">シーンごとに、立ち絵の場所へ「VTube Studio のモデル」か「立ち絵の画像」のどちらを映すかを選べます。両方用意しておくと、待機・エンディングは立ち絵、本編はモデル、のように使い分けられます。</p>
+       <div class="grid2 setupcards">
+        <div class="card col"><b>VTube Studio のモデル</b><div class="vtsthumb big">${b.vtsImage ? `<img src="${esc(b.vtsImage)}" alt="">` : "未設定"}</div>
+         <span class="muted" style="font-size:12px">OBSには VTube Studio のキャプチャが映ります。ここで取り込む画像は、スタジオで位置を合わせるための目安です。背景を単色にしておくと自動で切り抜きます。</span>
+         <button class="btn sm ai" onclick="V2.vtsGrab()">${I("vts")}VTube Studio の画面から取り込む</button>
+         <label class="btn sm">${I("up")}画像ファイルから<input type="file" accept="image/png,image/jpeg,image/webp" hidden onchange="V2.vtsUpload(this.files[0])"></label></div>
+        <div class="card col"><b>立ち絵の画像</b><div class="vtsthumb big">${b.character ? `<img src="${esc(b.character)}" alt="">` : "なし"}</div>
+         <span class="muted" style="font-size:12px">待機・離席中・エンディングなどにOBSでそのまま映ります。背景を透過したPNGがおすすめです（10MBまで）。</span>
+         <label class="btn sm">${I("up")}立ち絵をアップロード<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onchange="V2.upload(this.files[0])"></label>
+         <div class="row wrap"><button class="btn sm" onclick="V2.brand('character','${M.SAMPLE_CHARA}')">見本に戻す</button><button class="btn sm ghost" onclick="V2.brand('character','')">立ち絵なし</button></div></div>
+       </div>`;
+    if (key === "colors")
+      return `<h2 class="h2">ブランドカラーと文字</h2><p class="muted">4色とフォントで、すべての番組の見た目が決まります。立ち絵やモデルから色を拾うと、そのまま似合う配色になります。</p>
+       <div class="row wrap"><button class="btn sm" onclick="V2.extract('character')" ${b.character ? "" : "disabled"}>${I("sparkle")}立ち絵から色を拾う</button><button class="btn sm" onclick="V2.extract('vts')" ${b.vtsImage ? "" : "disabled"}>${I("sparkle")}モデルから色を拾う</button></div>
+       <div id="sugg" class="sugg"></div>
+       <div class="sw">${[["main", "メイン"], ["accent", "アクセント"], ["sub", "サブ"], ["night", "背景"]].map(([k, l]) => `<label>${l}<input type="color" value="${b.colors[k]}" oninput="V2.color('${k}',this.value)"></label>`).join("")}</div>
+       <div class="grid2">${[["head", "見出しのフォント"], ["body", "本文のフォント"]].map(([k, l]) => `<label><span class="lbl">${l}</span><select class="field" onchange="V2.font('${k}',this.value)">${Object.entries(M.FONTS).map(([f, v]) => `<option value="${f}" ${b.fonts[k] === f ? "selected" : ""}>${esc(v.label)}</option>`).join("")}</select></label>`).join("")}</div>
+       <div class="grid2">${["wait", "main"].map((k) => `<div class="col" style="gap:6px">${stage(sample, k)}<b>${esc(sceneOf(sample, k).label)}</b></div>`).join("")}</div>`;
+    return `<h2 class="h2">OBS の準備</h2><p class="muted">OBS には、番組ごとに発行される「OBS用URL」と、VTube Studio のキャプチャを重ねます。</p>
+       <ol class="howto">
+        <li><b>ブラウザソース</b>を追加し、番組の「OBS用URL」を貼る（幅 1920・高さ 1080）。1本のURLで、本番卓からすべてのシーンが切り替わります</li>
+        <li>その<b>上</b>に VTube Studio のキャプチャ（「ゲームキャプチャ」で「透過を許可」をオン、または Spout2 プラグイン）を置く。立ち絵の場所を「VTube Studio のモデル」にしたシーンでは、ここにモデルが映ります</li>
+        <li>ゲーム実況では、ゲームのキャプチャをブラウザソースの<b>下</b>に置く。ゲーム枠の中は透明になっています</li>
+        <li>配信中は「本番卓」でシーンを切り替える（数字キー 1〜5、スマホからも操作できます）</li>
+       </ol>
+       <div class="tipbox">${I("check")}<div>OBS用URLは番組をつくると発行されます。最後に最初の番組をつくりましょう。</div></div>`;
+  }
+  SCREENS.setup = () => {
+    const i = setupStep();
+    const [key] = SETUP[i];
+    const last = i === SETUP.length - 1;
+    return (
+      nav("setup") +
+      `<main class="main pad"><div class="row"><div><div class="eyebrow">はじめに一度だけ</div><h1 class="h1">セットアップ</h1></div><span class="spacer"></span><button class="btn sm ghost" onclick="V2.setupLater()">あとで設定する</button></div>
+  <div class="setup">
+   <ol class="ssteps">${SETUP.map(([k, l], j) => `<li class="${j === i ? "on" : ""} ${j < i || setupDone() ? "done" : ""}" onclick="V2.setupGo(${j})"><span class="n">${j < i || setupDone() ? I("check") : j + 1}</span>${esc(l)}</li>`).join("")}</ol>
+   <section class="card sbox"><div class="col" style="gap:14px">${setupBody(key)}</div>
+    <div class="row snav"><span class="muted" style="font-weight:700">${i + 1} / ${SETUP.length}</span><span class="spacer"></span>${i ? `<button class="btn sm ghost" onclick="V2.setupGo(${i - 1})">${I("back")}戻る</button>` : ""}
+     ${last ? `<a class="btn" href="#/" onclick="V2.setupFinish()">ホームへ</a><a class="btn shu" href="#/new" onclick="V2.setupFinish()">${I("plus")}最初の番組をつくる</a>` : `<button class="btn shu" onclick="V2.setupGo(${i + 1})">次へ${I("arrow")}</button>`}</div>
+   </section>
+  </div></main>`
+    );
+  };
 
   // ---------- brand ----------
   SCREENS.brand = () => {
@@ -708,7 +793,8 @@
   // (other mode, phone width) is skipped, so tours never point at nothing.
   const TOURS = {
     home: [
-      [null, "Streaming Screen へようこそ", "配信の「番組」をつくると、待機からエンディングまでの配信画面が一式そろいます。ここでは画面の見かたを順に案内します。"],
+      [null, "ホーム画面の見かた", "配信の「番組」をつくると、待機からエンディングまでの配信画面が一式そろいます。チャンネル・VTube Studio・色の設定は、左の「セットアップ」からいつでもまとめて見直せます。"],
+      [".nav a[href='#/setup']", "セットアップ", "VTube Studio の接続、モデルと立ち絵、ブランドカラー、OBS の準備を順番に設定できます。"],
       [".hero", "次の配信", "いちばん近い番組です。並んでいるサムネイルが番組の段取り（シーン）で、クリックするとそのシーンをスタジオで編集できます。"],
       ['.hero button[onclick^="V2.copyUrl"]', "OBS用URL", "このURLをOBSの「ブラウザ」ソースに貼ります（幅1920・高さ1080）。1本のURLで、全シーンが本番卓から切り替わります。"],
       [".hero .btn.shu", "本番卓", "配信中はここを開いて、シーンの切り替えやお知らせを操作します。"],
@@ -1022,6 +1108,26 @@
 
   // ---------- actions (called from markup) ----------
   window.V2 = {
+    setupGo(j) {
+      S.ui.setupStep = Math.max(0, Math.min(SETUP.length - 1, j));
+      ls.set("ss.setup.step", String(S.ui.setupStep));
+      render();
+      root.querySelector(".main")?.scrollTo(0, 0);
+    },
+    setupLater() {
+      ls.set("ss.setup.later", "1");
+      location.hash = "#/";
+    },
+    setupFinish() {
+      ls.set("ss.setup.done", "1");
+      ls.set("ss.setup.step", "0");
+      S.ui.setupStep = 0;
+    },
+    async setupVts() {
+      await vtsConnect();
+      if (vts.ok && vts.modelName && !S.brand.vtsModel) V2.brand("vtsModel", vts.modelName);
+      render();
+    },
     tour: () => tourStart(route().name),
     tourEnd: () => tourEnd(true),
     tourStep(d) {
@@ -1318,8 +1424,9 @@
         toast(e.message);
       }
     },
-    extract() {
-      if (!S.brand.character) return;
+    extract(from = "character") {
+      const src = from === "vts" ? S.brand.vtsImage : S.brand.character;
+      if (!src) return;
       const img = new Image();
       img.onload = () => {
         const cols = palette(img);
@@ -1328,7 +1435,7 @@
         el.innerHTML = `<span class="muted" style="font-weight:700;align-self:center">拾った色：</span>${cols.map((c) => `<button style="background:${c}" title="${c}" onclick="V2.applyColor('${c}')"></button>`).join("")}<button class="btn sm" style="width:auto;height:30px;box-shadow:none" onclick="V2.autoColors()">おまかせで当てはめる</button>`;
         S.ui.palette = cols;
       };
-      img.src = S.brand.character;
+      img.src = src;
     },
     applyColor(c) {
       S.brand.colors.main = c;
@@ -1587,6 +1694,8 @@
       const d = await api("/api/v2/state");
       Object.assign(S, { user: d.user, brand: d.brand, shows: d.shows });
       loadBrandFonts();
+      // First visit with nothing made yet: start with the setup instead of home.
+      if (!S.shows.length && route().name === "home" && !setupDone() && ls.get("ss.setup.later") !== "1") location.hash = "#/setup";
       render();
       document.fonts?.ready.then(() => setTimeout(render, 50));
       new ResizeObserver(fitStages).observe(root);
