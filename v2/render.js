@@ -10,9 +10,24 @@
 
   const css = `
 .v2ov{position:relative;width:1920px;height:1080px;overflow:hidden;color:#fff;font-family:var(--fb)}
-.v2ov .bg{position:absolute;inset:0;background:radial-gradient(900px 700px at 80% 0%,var(--cm) 0%,transparent 60%),radial-gradient(800px 600px at 0% 100%,var(--cs) 0%,transparent 55%),linear-gradient(160deg,var(--cn),color-mix(in srgb,var(--cn) 70%,#000) 60%,color-mix(in srgb,var(--cs) 30%,var(--cn)))}
-.v2ov.end .bg{background:radial-gradient(900px 700px at 70% 30%,var(--cm) 0%,transparent 60%),linear-gradient(160deg,color-mix(in srgb,var(--cs) 35%,var(--cn)),var(--cn))}
 .v2ov.transparent .bg{display:none}
+.bgx{position:absolute;inset:0;overflow:hidden}
+.bgx>video,.bgx>.bgimg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:no-repeat center/cover}
+.bgx>.bgdim{position:absolute;inset:0;background:#000}
+.bg-brand{background:radial-gradient(900px 700px at 80% 0%,var(--cm) 0%,transparent 60%),radial-gradient(800px 600px at 0% 100%,var(--cs) 0%,transparent 55%),linear-gradient(160deg,var(--cn),color-mix(in srgb,var(--cn) 70%,#000) 60%,color-mix(in srgb,var(--cs) 30%,var(--cn)))}
+.v2ov.end .bg-brand{background:radial-gradient(900px 700px at 70% 30%,var(--cm) 0%,transparent 60%),linear-gradient(160deg,color-mix(in srgb,var(--cs) 35%,var(--cn)),var(--cn))}
+.bg-yozora{background:radial-gradient(circle at 20% 30%,#fff 0 2px,transparent 3px) 0 0/190px 170px,radial-gradient(circle at 70% 65%,#ffffffb0 0 1.5px,transparent 2.5px) 40px 20px/140px 120px,radial-gradient(circle at 50% 50%,#ffffff70 0 1px,transparent 2px) 0 0/90px 80px,radial-gradient(1400px 520px at 50% 115%,color-mix(in srgb,var(--cm) 60%,transparent),transparent 70%),linear-gradient(180deg,color-mix(in srgb,var(--cn) 80%,#000),var(--cn) 55%,color-mix(in srgb,var(--cs) 35%,var(--cn)))}
+.bg-sakura{background:radial-gradient(ellipse 22px 13px at 30% 40%,#fff9 60%,transparent 64%) 0 0/260px 230px,radial-gradient(ellipse 15px 10px at 72% 68%,#ffffffc0 60%,transparent 64%) 60px 30px/190px 170px,radial-gradient(ellipse 12px 8px at 50% 50%,color-mix(in srgb,var(--ca) 70%,#fff) 60%,transparent 64%) 20px 90px/150px 140px,radial-gradient(1100px 700px at 85% 10%,#fff8,transparent 70%),linear-gradient(160deg,color-mix(in srgb,var(--ca) 55%,#fff),color-mix(in srgb,var(--ca) 40%,var(--cm) 20%))}
+.bg-yumekawa{background:radial-gradient(circle,#fff 0 3px,transparent 4px) 0 0/120px 110px,radial-gradient(circle,#ffffffa0 0 2px,transparent 3px) 60px 55px/120px 110px,linear-gradient(135deg,color-mix(in srgb,var(--ca) 45%,#fff),color-mix(in srgb,var(--cm) 40%,#fff) 50%,color-mix(in srgb,var(--cs) 30%,#d8f4ff))}
+.bg-gingham{background:repeating-linear-gradient(0deg,color-mix(in srgb,var(--ca) 40%,transparent) 0 70px,transparent 70px 140px),repeating-linear-gradient(90deg,color-mix(in srgb,var(--ca) 40%,transparent) 0 70px,transparent 70px 140px),color-mix(in srgb,var(--ca) 18%,#fff)}
+.bg-dots{background:radial-gradient(circle,color-mix(in srgb,var(--ca) 45%,transparent) 0 16px,transparent 17px) 0 0/100px 100px,radial-gradient(circle,color-mix(in srgb,var(--cm) 40%,transparent) 0 16px,transparent 17px) 50px 50px/100px 100px,linear-gradient(160deg,var(--cn),color-mix(in srgb,var(--cs) 30%,var(--cn)))}
+.bg-stripe{background:repeating-linear-gradient(135deg,var(--cn) 0 70px,color-mix(in srgb,var(--cm) 30%,var(--cn)) 70px 140px)}
+.bg-seigaiha{background:radial-gradient(circle at 50% 100%,transparent 0 14px,var(--sg) 14px 19px,transparent 19px 30px,var(--sg) 30px 35px,transparent 35px 46px,var(--sg) 46px 51px,var(--cn) 51px) 0 0/120px 60px,radial-gradient(circle at 50% 100%,transparent 0 14px,var(--sg) 14px 19px,transparent 19px 30px,var(--sg) 30px 35px,transparent 35px 46px,var(--sg) 46px 51px,var(--cn) 51px) 60px 30px/120px 60px,var(--cn);--sg:color-mix(in srgb,var(--ca) 45%,transparent)}
+.bg-neon{background:linear-gradient(color-mix(in srgb,var(--ca) 70%,transparent) 3px,transparent 3px) 0 0/96px 96px,linear-gradient(90deg,color-mix(in srgb,var(--ca) 70%,transparent) 3px,transparent 3px) 0 0/96px 96px,radial-gradient(1200px 700px at 50% 120%,color-mix(in srgb,var(--cm) 70%,transparent),transparent 70%),color-mix(in srgb,var(--cn) 85%,#000)}
+.bg-sunset{background:radial-gradient(circle at 70% 78%,#fff3c4 0 90px,#ffd27a55 120px,transparent 320px),linear-gradient(180deg,color-mix(in srgb,var(--cn) 85%,#000) 0%,var(--cs) 55%,var(--ca) 82%,color-mix(in srgb,var(--ca) 50%,#ffc46b))}
+.bg-none{background:none}
+.v2ov.lightbg .glass{background:color-mix(in srgb,var(--cn) 62%,transparent);border-color:#ffffff66}
+.v2ov.lightbg .cm{background:color-mix(in srgb,var(--cn) 78%,transparent)}
 .v2ov .mo{position:absolute;color:#fff;pointer-events:none}
 .v2ov .slot{position:absolute}
 .v2ov .glass{border-radius:28px;background:#ffffff1c;border:2px solid #ffffff38;backdrop-filter:blur(6px)}
@@ -133,18 +148,34 @@
     return `<iframe src="${src}" title="${esc(part.name)}" allowtransparency="true" sandbox="allow-scripts allow-same-origin allow-popups" referrerpolicy="no-referrer" style="position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent;color-scheme:normal"></iframe>`;
   }
 
+  // Background layer of a scene: a CSS template, a colour / gradient, or one
+  // of the user's own pictures / videos (cover, optionally darkened).
+  function bgLayer(brand, scene, extraStyle = "") {
+    let bg = M.bgFor(brand, scene);
+    const part = bg.kind === "part" ? (brand.parts || []).find((p) => p.id === bg.id && p.kind !== "embed") : null;
+    if (bg.kind === "part" && !part) bg = M.DEFAULT_BG;
+    const st = extraStyle ? ` style="${extraStyle}"` : "";
+    if (bg.kind === "tpl") return { tone: M.BG_TEMPLATES[bg.tpl]?.tone || "dark", html: `<div class="bg bgx bg-${esc(bg.tpl)}" data-slot="bg"${st}></div>` };
+    if (bg.kind === "color") {
+      const fill = bg.c2 ? `linear-gradient(${bg.angle}deg,${bg.c1},${bg.c2})` : bg.c1;
+      return { tone: "dark", html: `<div class="bg bgx" data-slot="bg" style="background:${fill};${extraStyle}"></div>` };
+    }
+    const src = esc(part.src);
+    const media = part.kind === "video" ? `<video src="${src}" autoplay loop muted playsinline></video>` : `<div class="bgimg" style="background-image:url('${src}')"></div>`;
+    return { tone: "dark", html: `<div class="bg bgx" data-slot="bg"${st}>${media}${bg.dim ? `<div class="bgdim" style="opacity:${bg.dim / 100}"></div>` : ""}</div>` };
+  }
+
   // opts: { preview, comments, now, selected:[slot ids], transparentGame }
   function html(show, brand, live, sceneKey, opts = {}) {
     const scene = show.scenes.find((s) => s.key === sceneKey) || show.scenes[0];
     const ctx = { show, brand, live, scene, preview: !!opts.preview, comments: opts.comments || [], now: opts.now || Date.now() };
     const slots = M.slotsFor(show, scene);
     const seed = { wait: 1, op: 2, main: 3, brb: 5, end: 4 }[scene.key];
-    let out = `<div class="v2ov ${scene.key}" style="${vars(brand)}"><div class="bg"></div>${motifs(brand, seed)}`;
     // The game frame is a hole: OBS puts the game capture under the overlay.
-    if (slots.frame && !opts.preview) {
-      const f = slots.frame;
-      out = out.replace('<div class="bg"></div>', `<div class="bg" style="clip-path:polygon(0 0,0 100%,${f.x}px 100%,${f.x}px ${f.y}px,${f.x + f.w}px ${f.y}px,${f.x + f.w}px ${f.y + f.h}px,${f.x}px ${f.y + f.h}px,${f.x}px 100%,100% 100%,100% 0)"></div>`);
-    }
+    const f = slots.frame && !opts.preview ? slots.frame : null;
+    const hole = f ? `clip-path:polygon(0 0,0 100%,${f.x}px 100%,${f.x}px ${f.y}px,${f.x + f.w}px ${f.y}px,${f.x + f.w}px ${f.y + f.h}px,${f.x}px ${f.y + f.h}px,${f.x}px 100%,100% 100%,100% 0)` : "";
+    const bg = bgLayer(brand, scene, hole);
+    let out = `<div class="v2ov ${scene.key}${bg.tone === "light" ? " lightbg" : ""}" style="${vars(brand)}">${bg.html}${motifs(brand, seed)}`;
     // Own parts: "back" ones sit behind the built-in parts, "front" on top.
     const own = (layer) =>
       (scene.extras || [])
@@ -170,6 +201,6 @@
     return out + "</div>";
   }
 
-  const api = { css, html, fontsHref, fmtStart, countdown, esc };
+  const api = { css, html, fontsHref, fmtStart, countdown, esc, vars };
   root.V2Render = api;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -101,6 +101,40 @@
       return "";
     }
   };
+  // Backgrounds of the overlay. Templates are drawn with CSS from the brand
+  // colours (so they follow the palette); "light" ones get darker boxes so
+  // white text stays readable. A background can also be one of the user's
+  // own pictures / videos (kept in マイパーツ) or a colour / gradient.
+  const BG_TEMPLATES = {
+    brand: { label: "ブランドカラー", tone: "dark" },
+    yozora: { label: "夜空と星", tone: "dark" },
+    sakura: { label: "桜", tone: "light" },
+    yumekawa: { label: "ゆめかわ", tone: "light" },
+    gingham: { label: "ギンガムチェック", tone: "light" },
+    dots: { label: "水玉", tone: "dark" },
+    stripe: { label: "ストライプ", tone: "dark" },
+    seigaiha: { label: "和柄（青海波）", tone: "dark" },
+    neon: { label: "ネオングリッド", tone: "dark" },
+    sunset: { label: "夕焼け", tone: "dark" },
+    none: { label: "なし（透明）", tone: "dark" },
+  };
+  const DEFAULT_BG = { kind: "tpl", tpl: "brand" };
+  function normalizeBg(v) {
+    if (!v || typeof v !== "object") return null;
+    if (v.kind === "tpl") return { kind: "tpl", tpl: pick(v.tpl, BG_TEMPLATES, "brand") };
+    if (v.kind === "color") {
+      const c2 = v.c2 ? color(v.c2, "") : "";
+      return { kind: "color", c1: color(v.c1, "#1D1840"), ...(c2 ? { c2 } : {}), angle: Math.round(num(v.angle, 0, 360, 160)) };
+    }
+    if (v.kind === "part" && typeof v.id === "string" && /^[\w-]{4,24}$/.test(v.id))
+      return { kind: "part", id: v.id, dim: Math.round(num(v.dim, 0, 80, 0)) };
+    return null;
+  }
+  // The background a scene actually shows: its own, else the brand's.
+  function bgFor(brand, scene) {
+    return (scene && scene.bg) || (brand && brand.bg) || DEFAULT_BG;
+  }
+
   // The streamer's own parts (made themselves or commissioned): pictures,
   // looping videos, or a widget URL (comment list, alerts... e.g. わんコメ).
   const PART_KINDS = { image: "画像", video: "動画", embed: "ウィジェット（URL）" };
@@ -182,6 +216,7 @@
       // Snapshot of the VTube Studio model (guide in the studio only, never in OBS).
       vtsImage: imageUrl(b.vtsImage) === SAMPLE_CHARA ? "" : imageUrl(b.vtsImage),
       parts: normalizeParts(b.parts),
+      bg: normalizeBg(b.bg),
     };
   }
 
@@ -271,6 +306,7 @@
       parts: {},
       extras: [],
       custom: {},
+      bg: null,
     };
   }
 
@@ -333,6 +369,7 @@
       parts,
       extras,
       custom,
+      bg: normalizeBg(s.bg),
     };
   }
   function normalizeShow(s) {
@@ -384,7 +421,7 @@
     return out;
   }
 
-  const api = { KINDS, SCENES, SCENE_ORDER, LAYOUTS, CHARA_MODES, TRANSITIONS, VTS_POS, VTS_PRESETS, vtsTarget, normalizeVtsPos, FONTS, MOTIFS, SLOTS, TEXT_SLOTS, SAMPLE_CHARA, PART_KINDS, MAX_PARTS, normalizeParts, applyAutoParts, httpsUrl, defaultBrand, normalizeBrand, newShow, normalizeShow, defaultLive, normalizeLive, defaultSlots, slotsFor, defaultScene };
+  const api = { KINDS, SCENES, SCENE_ORDER, LAYOUTS, CHARA_MODES, TRANSITIONS, VTS_POS, VTS_PRESETS, vtsTarget, normalizeVtsPos, FONTS, MOTIFS, SLOTS, TEXT_SLOTS, SAMPLE_CHARA, PART_KINDS, MAX_PARTS, normalizeParts, applyAutoParts, BG_TEMPLATES, DEFAULT_BG, normalizeBg, bgFor, httpsUrl, defaultBrand, normalizeBrand, newShow, normalizeShow, defaultLive, normalizeLive, defaultSlots, slotsFor, defaultScene };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.V2Model = api;
 })(typeof window !== "undefined" ? window : globalThis);

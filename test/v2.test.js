@@ -239,3 +239,31 @@ test("own parts marked いつも置く are placed in every new show and can be p
   assert.equal(M.applyAutoParts(oldShow, saved.parts), 1);
   assert.equal(M.applyAutoParts(oldShow, saved.parts), 0);
 });
+
+test("backgrounds: templates, own pictures/videos and colours; scene overrides brand", () => {
+  const R = require("../v2/render");
+  assert.equal(M.normalizeBg({ kind: "tpl", tpl: "nope" }).tpl, "brand");
+  assert.deepEqual(M.normalizeBg({ kind: "color", c1: "#112233", c2: "bad", angle: 999 }), { kind: "color", c1: "#112233", angle: 360 });
+  assert.equal(M.normalizeBg({ kind: "part", id: "../x" }), null);
+  assert.equal(M.normalizeBg("x"), null);
+  const brand = M.normalizeBrand({ ...M.defaultBrand(), bg: { kind: "tpl", tpl: "sakura" }, parts: [{ id: "pvid0001", kind: "video", src: "/uploads/u/1/a.webm", name: "動く背景" }] });
+  assert.deepEqual(brand.bg, { kind: "tpl", tpl: "sakura" });
+  const show = M.newShow({ kind: "talk" });
+  const html = (s) => (globalThis.V2Render || R).html(s, brand, M.defaultLive(), "main", {});
+  // brand default (light template) -> readable boxes
+  assert.match(html(show), /bg-sakura/);
+  assert.match(html(show), /v2ov main lightbg/);
+  // scene override with own video, darkened
+  const main = show.scenes.find((x) => x.key === "main");
+  main.bg = M.normalizeBg({ kind: "part", id: "pvid0001", dim: 30 });
+  const out = html(M.normalizeShow(show));
+  assert.match(out, /<video src="\/uploads\/u\/1\/a\.webm"/);
+  assert.match(out, /bgdim" style="opacity:0.3/);
+  assert.doesNotMatch(out, /lightbg/);
+  // missing part falls back to the brand gradient
+  main.bg = { kind: "part", id: "pgone0001", dim: 0 };
+  assert.match(html(show), /bg-brand/);
+  // colour gradient
+  main.bg = M.normalizeBg({ kind: "color", c1: "#000000", c2: "#FF0000", angle: 90 });
+  assert.match(html(show), /linear-gradient\(90deg,#000000,#FF0000\)/);
+});
