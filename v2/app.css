@@ -283,3 +283,30 @@ textarea.field{height:auto;padding:10px 13px;line-height:1.6;resize:vertical}
 .vtsthumb img{width:100%;height:100%;object-fit:contain;object-position:center bottom}
 #pv .grabprev{height:min(52vh,460px);border-radius:12px;display:grid;place-items:center;background:repeating-conic-gradient(#e6ded0 0% 25%,#f4efe6 0% 50%) 0 0/20px 20px;overflow:hidden}
 #pv .grabprev img{max-width:100%;max-height:100%}
+/* setup */
+.setup{display:grid;grid-template-columns:240px minmax(0,1fr);gap:24px;margin-top:22px;align-items:start;max-width:1180px}
+.ssteps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;position:sticky;top:0}
+.ssteps li{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;font-weight:700;color:var(--ink2);cursor:pointer}
+.ssteps li:hover{background:var(--card)}
+.ssteps li.on{background:var(--card);color:var(--ink);box-shadow:0 0 0 2px var(--shu)}
+.ssteps .n{width:28px;height:28px;border-radius:50%;background:var(--mat);display:grid;place-items:center;font:700 13px Outfit;flex:none}
+.ssteps li.on .n{background:var(--shu);color:#fff}
+.ssteps li.done .n{background:var(--take);color:#fff}
+.ssteps li.done .n svg{width:16px;height:16px;stroke:#fff}
+.sbox{padding:26px 28px;display:flex;flex-direction:column;gap:22px}
+.sbox p{margin:0;line-height:1.8}
+.sbox .snav{border-top:1px solid var(--line);padding-top:16px}
+.howto{margin:0;padding-left:22px;line-height:1.9;font-size:14px}
+.howto li{margin:2px 0}
+.tipbox{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:12px;background:var(--take-l);color:#2F6B45;font-weight:700;font-size:13px;line-height:1.7}
+.setupcards .card{padding:16px}
+.vtsthumb.big{width:100%;height:220px}
+@media (max-width:900px){.setup{grid-template-columns:1fr}.ssteps{position:static;flex-direction:row;overflow:auto}.ssteps li{white-space:nowrap}}
+/* shorter screens (laptops): horizontal nav labels so every item fits */
+.nav{overflow-y:auto;scrollbar-width:none}
+@media (max-height:900px){
+ .nav{gap:2px;padding:14px 0}
+ .nav .logo{margin-bottom:8px}
+ .nav a,.nav .help{width:68px;padding:8px 0;gap:4px}
+ .nav a span,.nav .help span{writing-mode:horizontal-tb;font-size:10.5px;letter-spacing:0;white-space:nowrap}
+}

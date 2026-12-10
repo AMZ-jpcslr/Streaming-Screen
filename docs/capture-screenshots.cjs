@@ -46,6 +46,16 @@ let server, svc, browser;
   await page.screenshot({ path: path.join(outDir, "v2-login.png") });
   console.log("captured v2-login.png");
 
+  // First login opens the setup.
+  await page.evaluate(() => localStorage.removeItem("ss.setup.done"));
+  await page.goto(`${base}/v2#/setup`);
+  await page.waitForSelector(".setup");
+  await page.evaluate(() => V2.setupGo(3));
+  await settle();
+  await page.screenshot({ path: path.join(outDir, "v2-setup.png") });
+  console.log("captured v2-setup.png");
+  await page.evaluate(() => V2.setupFinish());
+
   // New accounts start empty; make the example show used in the screenshots.
   await page.goto(`${base}/v2#/`);
   await page.waitForSelector("#root main", { state: "visible" });
