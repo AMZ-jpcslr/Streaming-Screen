@@ -18,6 +18,10 @@ let server, svc, browser;
   fs.mkdirSync(outDir, { recursive: true });
   browser = await chromium.launch(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {});
   const ctx = await browser.newContext({ viewport: { width: 1600, height: 960 }, deviceScaleFactor: 1 });
+  // Tutorials open on first visit; mark them seen so screens are unobstructed.
+  await ctx.addInitScript(() => {
+    for (const n of ["home", "new", "studio", "brand", "live"]) localStorage.setItem("ss.tour." + n, "1");
+  });
   const page = await ctx.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -46,6 +50,18 @@ let server, svc, browser;
   const { shows } = await page.evaluate(() => fetch("/api/v2/state").then((r) => r.json()));
   const show = shows[0];
   await shot(`#/studio/${show.id}`, "v2-studio.png");
+  await page.click("[data-tour=preview]");
+  await page.waitForSelector("#pv .pvlayer");
+  await settle();
+  await page.screenshot({ path: path.join(outDir, "v2-preview.png") });
+  console.log("captured v2-preview.png");
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => V2.tour());
+  for (let i = 0; i < 4; i++) await page.click("#tour .btn.shu");
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: path.join(outDir, "v2-tutorial.png") });
+  console.log("captured v2-tutorial.png");
+  await page.keyboard.press("Escape");
   await shot("#/brand", "v2-brand.png");
   await shot(`#/live/${show.id}`, "v2-live.png");
 

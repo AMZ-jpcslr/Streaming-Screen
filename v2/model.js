@@ -29,6 +29,10 @@
     chat: "コメント 大",
     minimal: "文字だけ",
   };
+  // What stands in the "立ち絵" slot: the brand image (shown in OBS), or the
+  // VTube Studio model, which OBS captures separately, so the overlay only
+  // shows a placement guide in the studio and nothing in the OBS output.
+  const CHARA_MODES = { image: "立ち絵の画像", vts: "VTube Studio のモデル" };
   const TRANSITIONS = { fade: "フェード", slide: "スライド", cut: "カット" };
   const VTS_POS = { left: "左", center: "中央", right: "右", hidden: "隠す", custom: "記録した位置" };
   // VTube Studio MoveModelRequest coordinates: [0,0] is the screen centre and
@@ -97,6 +101,7 @@
       fonts: { head: "mochiyPop", body: "zenMaru", num: "outfit" },
       motif: "star",
       vtsModel: "",
+      vtsImage: "",
     };
   }
   function normalizeBrand(b) {
@@ -111,6 +116,8 @@
       fonts: { head: pick(f.head, FONTS, d.fonts.head), body: pick(f.body, FONTS, d.fonts.body), num: pick(f.num, FONTS, d.fonts.num) },
       motif: pick(b.motif, MOTIFS, d.motif),
       vtsModel: str(b.vtsModel, 60),
+      // Snapshot of the VTube Studio model (guide in the studio only, never in OBS).
+      vtsImage: imageUrl(b.vtsImage) === SAMPLE_CHARA ? "" : imageUrl(b.vtsImage),
     };
   }
 
@@ -191,6 +198,7 @@
       minutes: s.minutes,
       layout: key === "main" && kind === "game" ? "game" : key === "brb" ? "center" : "right",
       transition: "fade",
+      chara: key === "op" || key === "main" ? "vts" : "image",
       vts: key === "brb" ? "hidden" : "right",
       vtsSize: -30,
       vtsPos: null,
@@ -243,6 +251,7 @@
       minutes: Math.round(num(s.minutes, 0, 600, d.minutes)),
       layout: pick(s.layout, LAYOUTS, d.layout),
       transition: pick(s.transition, TRANSITIONS, d.transition),
+      chara: pick(s.chara, CHARA_MODES, d.chara),
       vts: s.vts === "custom" && !normalizeVtsPos(s.vtsPos) ? d.vts : pick(s.vts, VTS_POS, d.vts),
       vtsSize: Math.round(num(s.vtsSize, -100, 100, d.vtsSize)),
       vtsPos: normalizeVtsPos(s.vtsPos),
@@ -299,7 +308,7 @@
     return out;
   }
 
-  const api = { KINDS, SCENES, SCENE_ORDER, LAYOUTS, TRANSITIONS, VTS_POS, VTS_PRESETS, vtsTarget, normalizeVtsPos, FONTS, MOTIFS, SLOTS, TEXT_SLOTS, SAMPLE_CHARA, defaultBrand, normalizeBrand, newShow, normalizeShow, defaultLive, normalizeLive, defaultSlots, slotsFor, defaultScene };
+  const api = { KINDS, SCENES, SCENE_ORDER, LAYOUTS, CHARA_MODES, TRANSITIONS, VTS_POS, VTS_PRESETS, vtsTarget, normalizeVtsPos, FONTS, MOTIFS, SLOTS, TEXT_SLOTS, SAMPLE_CHARA, defaultBrand, normalizeBrand, newShow, normalizeShow, defaultLive, normalizeLive, defaultSlots, slotsFor, defaultScene };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.V2Model = api;
 })(typeof window !== "undefined" ? window : globalThis);

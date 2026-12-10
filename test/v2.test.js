@@ -130,3 +130,20 @@ test("v2: VTube Studio scene targets", () => {
   assert.deepEqual(M.vtsTarget(m2), m2.vtsPos);
   assert.equal(n.scenes.find((x) => x.key === "op").vts, "right");
 });
+
+test("立ち絵 can be the VTube Studio model: guide in the studio, nothing in OBS", () => {
+  globalThis.V2Model = M;
+  require("../v2/render");
+  const R = globalThis.V2Render;
+  const show = M.newShow({ kind: "song" });
+  assert.equal(show.scenes.find((s) => s.key === "main").chara, "vts");
+  assert.equal(show.scenes.find((s) => s.key === "wait").chara, "image");
+  assert.equal(M.normalizeShow({ scenes: [{ key: "main", chara: "nope" }] }).scenes.find((s) => s.key === "main").chara, "vts");
+  const brand = M.normalizeBrand({ vtsImage: "/uploads/u/1/abc.png" });
+  assert.equal(brand.vtsImage, "/uploads/u/1/abc.png");
+  assert.equal(M.normalizeBrand({ vtsImage: "https://evil.example/x.png" }).vtsImage, "");
+  const live = M.defaultLive();
+  assert.doesNotMatch(R.html(show, brand, live, "main"), /abc\.png|sample-chara/);
+  assert.match(R.html(show, brand, live, "main", { preview: true }), /abc\.png/);
+  assert.match(R.html(show, brand, live, "wait"), /sample-chara/);
+});
