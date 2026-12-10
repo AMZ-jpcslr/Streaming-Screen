@@ -123,6 +123,16 @@
     },
   };
 
+  function ownPart(part, ctx) {
+    const src = esc(part.src);
+    if (part.kind === "image") return `<div style="position:absolute;inset:0;background:url('${src}') no-repeat center/contain"></div>`;
+    if (part.kind === "video") return `<video src="${src}" autoplay loop muted playsinline style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain"></video>`;
+    // Widgets only run in the real output and the 本番の見え方 preview;
+    // small studio thumbnails show a labelled box instead of loading them.
+    if (ctx.preview) return `<div style="position:absolute;inset:0;border:3px dashed #ffffff88;border-radius:18px;background:#0006;display:grid;place-items:center;text-align:center;font:700 28px var(--fb);color:#fff;padding:20px">🧩 ${esc(part.name)}<br><span style="font-size:20px;opacity:.75">ウィジェット（OBSで表示）</span></div>`;
+    return `<iframe src="${src}" title="${esc(part.name)}" allowtransparency="true" sandbox="allow-scripts allow-same-origin allow-popups" referrerpolicy="no-referrer" style="position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent;color-scheme:normal"></iframe>`;
+  }
+
   // opts: { preview, comments, now, selected:[slot ids], transparentGame }
   function html(show, brand, live, sceneKey, opts = {}) {
     const scene = show.scenes.find((s) => s.key === sceneKey) || show.scenes[0];
@@ -135,6 +145,19 @@
       const f = slots.frame;
       out = out.replace('<div class="bg"></div>', `<div class="bg" style="clip-path:polygon(0 0,0 100%,${f.x}px 100%,${f.x}px ${f.y}px,${f.x + f.w}px ${f.y}px,${f.x + f.w}px ${f.y + f.h}px,${f.x}px ${f.y + f.h}px,${f.x}px 100%,100% 100%,100% 0)"></div>`);
     }
+    // Own parts: "back" ones sit behind the built-in parts, "front" on top.
+    const own = (layer) =>
+      (scene.extras || [])
+        .filter((x) => x.layer === layer)
+        .map((x) => {
+          const part = (brand.parts || []).find((p) => p.id === x.id);
+          const b = slots["x_" + x.id];
+          if (!part || !b) return "";
+          const sel = opts.selected?.includes("x_" + x.id) ? " sel" : "";
+          return `<div class="slot${sel}" data-slot="x_${esc(x.id)}" style="left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px">${ownPart(part, ctx)}</div>`;
+        })
+        .join("");
+    out += own("back");
     const order = ["frame", "chara", "title", "big", "countdown", "setlist", "nowsong", "comments", "next"];
     for (const k of order) {
       const b = slots[k];
@@ -142,6 +165,7 @@
       const sel = opts.selected?.includes(k) ? " sel" : "";
       out += `<div class="slot${sel}" data-slot="${k}" style="left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px">${PARTS[k](b, ctx)}</div>`;
     }
+    out += own("front");
     if (live.notice) out += `<div class="notice"><i>${esc(live.notice)}</i></div>`;
     return out + "</div>";
   }

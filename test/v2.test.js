@@ -166,3 +166,48 @@ test("untouched sample shows from earlier versions are removed on start; edited 
   assert.deepEqual(left, [edited.id, used.id, mine.id].sort());
   assert.ok(!left.includes(untouched.id));
 });
+
+test("own parts: brand keeps valid ones, scenes place them, OBS gets the real element", () => {
+  globalThis.V2Model = M;
+  require("../v2/render");
+  const R = globalThis.V2Render;
+  const brand = M.normalizeBrand({
+    parts: [
+      { id: "pimg0001", kind: "image", src: "/uploads/u/1/a.png", name: "ロゴ" },
+      { id: "pvid0001", kind: "video", src: "/uploads/u/1/b.webm", name: "" },
+      { id: "pemb0001", kind: "embed", src: "https://onecomme.example/widget?x=1", name: "コメント" },
+      { id: "pbad0001", kind: "embed", src: "javascript:alert(1)" },
+      { id: "pbad0002", kind: "image", src: "https://evil.example/x.png" },
+    ],
+  });
+  assert.deepEqual(brand.parts.map((p) => p.id), ["pimg0001", "pvid0001", "pemb0001"]);
+  assert.equal(brand.parts[1].name, "動画");
+  const show = M.normalizeShow({ scenes: [{ key: "main", extras: [{ id: "pemb0001" }, { id: "pimg0001", layer: "back" }, { id: "pemb0001" }], custom: { x_pemb0001: { x: 10, y: 20, w: 300, h: 400 }, x_nope: { x: 1, y: 1, w: 50, h: 50 } } }] });
+  const main = show.scenes.find((s) => s.key === "main");
+  assert.equal(main.extras.length, 2);
+  assert.ok(!main.custom.x_nope);
+  const slots = M.slotsFor(show, main);
+  assert.deepEqual(slots.x_pemb0001, { x: 10, y: 20, w: 300, h: 400 });
+  const live = M.defaultLive();
+  const obs = R.html(show, brand, live, "main");
+  assert.match(obs, /<iframe src="https:\/\/onecomme\.example\/widget\?x=1"/);
+  assert.match(obs, /\/uploads\/u\/1\/a\.png/);
+  assert.ok(obs.indexOf("a.png") < obs.indexOf('data-slot="title"'), "back parts sit behind built-in parts");
+  assert.doesNotMatch(R.html(show, brand, live, "main", { preview: true }), /<iframe/);
+});
+
+test("uploads accept WebM / MP4 videos for own parts", async () => {
+  const a = await login("v2vid");
+  const send = async (bytes, name) => {
+    const fd = new FormData();
+    fd.append("image", new Blob([bytes]), name);
+    const r = await a("/api/images", { method: "POST", body: fd });
+    return { status: r.status, body: await r.json() };
+  };
+  const webm = await send(Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3]), Buffer.alloc(64)]), "a.webm");
+  assert.equal(webm.status, 200);
+  assert.match(webm.body.url, /\.webm$/);
+  const mp4 = await send(Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from("ftypisom"), Buffer.alloc(64)]), "a.mp4");
+  assert.match(mp4.body.url, /\.mp4$/);
+  assert.equal((await send(Buffer.from("<html>"), "x.html")).status, 400);
+});
