@@ -134,8 +134,7 @@
     return (
       nav("home") +
       `<main class="main pad">
-  <div class="row"><div><div class="eyebrow">${new Date().getMonth() + 1}月${new Date().getDate()}日</div><h1 class="h1">${hello}、${esc(S.brand.name)}さん。</h1></div><span class="spacer"></span>
-   ${S.user.guest ? `<span class="pill"><span class="d off"></span>おためし用のゲストです（データは仮です）</span>` : ""}</div>
+  ${phead(`${new Date().getMonth() + 1}月${new Date().getDate()}日`, `${hello}、${esc(S.brand.name)}さん。`, S.user.guest ? `<span class="pill"><span class="d off"></span>おためし用のゲストです（データは仮です）</span>` : "")}
   <div class="home">
    <div class="col" style="gap:22px;min-width:0">
     ${
@@ -171,11 +170,11 @@
 
   SCREENS.shows = () =>
     nav("show") +
-    `<main class="main pad"><div class="row"><h1 class="h1">番組</h1><span class="spacer"></span><a class="btn shu" href="#/new">${I("plus")}新しい番組</a></div>
-  <div class="past" style="margin-top:20px">${S.shows
+    `<main class="main pad">${phead("配信ごとの段取りと見た目", "番組", `<a class="btn shu" href="#/new">${I("plus")}新しい番組</a>`)}
+  <div class="past">${S.shows
     .map(
-      (x) => `<div class="card"><a href="#/studio/${x.id}">${stage(x, "main")}</a><div class="row">${kindTag(x.kind)}<b>${esc(x.title)}</b></div><div class="muted">${fmtDate(x.startAt)}</div>
-   <div class="row wrap"><a class="btn sm" href="#/studio/${x.id}">${I("studio")}スタジオ</a><a class="btn sm" href="#/live/${x.id}">${I("live")}本番卓</a><button class="btn sm" onclick="V2.dup(${x.id})">${I("dup")}</button><button class="btn sm" onclick="V2.del(${x.id})" title="削除">${I("trash")}</button></div></div>`,
+      (x) => `<div class="card"><a href="#/studio/${x.id}">${stage(x, "main")}</a><div class="row">${kindTag(x.kind)}<b style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.title)}</b></div><div class="muted">${fmtDate(x.startAt)}</div>
+   <div class="row acts"><a class="btn sm" href="#/studio/${x.id}">${I("studio")}スタジオ</a><a class="btn sm" href="#/live/${x.id}">${I("live")}本番卓</a><button class="btn sm icon" onclick="V2.dup(${x.id})" title="複製">${I("dup")}</button><button class="btn sm icon ghost" onclick="V2.del(${x.id})" title="削除">${I("trash")}</button></div></div>`,
     )
     .join("") || `<div class="empty">まだ番組がありません</div>`}</div></main>`;
 
@@ -283,7 +282,7 @@
      <div class="seg">${pos.map(([k, l]) => `<button class="${sc.vts === k ? "on" : ""}" onclick="V2.sc('vts','${k}')">${l}</button>`).join("")}</div>
      ${["left", "center", "right"].includes(sc.vts) ? `<label class="row" style="gap:10px"><span class="muted" style="white-space:nowrap">大きさ</span><input type="range" min="-100" max="100" value="${sc.vtsSize}" style="flex:1" oninput="this.nextElementSibling.textContent=this.value" onchange="V2.sc('vtsSize',Number(this.value))"><span class="num muted" style="width:34px;text-align:right">${sc.vtsSize}</span></label>` : ""}
      ${sc.vts === "custom" && sc.vtsPos ? `<span class="muted">本番卓で記録した位置（横 ${sc.vtsPos.x} / 縦 ${sc.vtsPos.y} / 大きさ ${sc.vtsPos.size}）</span>` : `<span class="muted">本番卓の「この位置をシーンに記録」で、自分で動かした位置も使えます</span>`}
-     <label class="row" style="gap:10px"><span class="muted" style="white-space:nowrap">同時に押すホットキー</span><input class="field" style="flex:1" maxlength="64" value="${esc(sc.vtsHotkey)}" placeholder="例：背景_夜（VTube Studio のホットキー名）" onchange="V2.sc('vtsHotkey',this.value.trim())"></label>
+     <label><span class="lbl">同時に押すホットキー</span><input class="field" maxlength="64" value="${esc(sc.vtsHotkey)}" placeholder="例：背景_夜（VTube Studio のホットキー名）" onchange="V2.sc('vtsHotkey',this.value.trim())"></label>
     </div>`;
   }
   // The 立ち絵 slot: brand image (drawn in OBS) or the VTube Studio model
@@ -404,10 +403,10 @@
        </div>`;
     if (key === "colors")
       return `<h2 class="h2">ブランドカラーと文字</h2><p class="muted">4色とフォントで、すべての番組の見た目が決まります。立ち絵やモデルから色を拾うと、そのまま似合う配色になります。</p>
+       ${colorFields()}
        <div class="row wrap"><button class="btn sm" onclick="V2.extract('character')" ${b.character ? "" : "disabled"}>${I("sparkle")}立ち絵から色を拾う</button><button class="btn sm" onclick="V2.extract('vts')" ${b.vtsImage ? "" : "disabled"}>${I("sparkle")}モデルから色を拾う</button></div>
        <div id="sugg" class="sugg"></div>
-       <div class="sw">${[["main", "メイン"], ["accent", "アクセント"], ["sub", "サブ"], ["night", "背景"]].map(([k, l]) => `<label>${l}<input type="color" value="${b.colors[k]}" oninput="V2.color('${k}',this.value)"></label>`).join("")}</div>
-       <div class="grid2">${[["head", "見出しのフォント"], ["body", "本文のフォント"]].map(([k, l]) => `<label><span class="lbl">${l}</span><select class="field" onchange="V2.font('${k}',this.value)">${Object.entries(M.FONTS).map(([f, v]) => `<option value="${f}" ${b.fonts[k] === f ? "selected" : ""}>${esc(v.label)}</option>`).join("")}</select></label>`).join("")}</div>
+       <div class="grid2">${fontField("head", "見出しのフォント")}${fontField("body", "本文のフォント")}</div>
        <div class="grid2">${["wait", "main"].map((k) => `<div class="col" style="gap:6px">${stage(sample, k)}<b>${esc(sceneOf(sample, k).label)}</b></div>`).join("")}</div>`;
     return `<h2 class="h2">OBS の準備</h2><p class="muted">OBS には、番組ごとに発行される「OBS用URL」と、VTube Studio のキャプチャを重ねます。</p>
        <ol class="howto">
@@ -424,7 +423,7 @@
     const last = i === SETUP.length - 1;
     return (
       nav("setup") +
-      `<main class="main pad"><div class="row"><div><div class="eyebrow">はじめに一度だけ</div><h1 class="h1">セットアップ</h1></div><span class="spacer"></span><button class="btn sm ghost" onclick="V2.setupLater()">あとで設定する</button></div>
+      `<main class="main pad">${phead("はじめに一度だけ", "セットアップ", `<button class="btn sm ghost" onclick="V2.setupLater()">あとで設定する</button>`)}
   <div class="setup">
    <ol class="ssteps">${SETUP.map(([k, l], j) => `<li class="${j === i ? "on" : ""} ${j < i || setupDone() ? "done" : ""}" onclick="V2.setupGo(${j})"><span class="n">${j < i || setupDone() ? I("check") : j + 1}</span>${esc(l)}</li>`).join("")}</ol>
    <section class="card sbox"><div class="col" style="gap:14px">${setupBody(key)}</div>
@@ -443,10 +442,10 @@
     p.kind === "image" ? `<img src="${esc(p.src)}" alt="">` : p.kind === "video" ? `<video src="${esc(p.src)}" muted loop autoplay playsinline></video>` : `<span>🧩</span>`;
   function myPartsCard() {
     const list = S.brand.parts || [];
-    return `<section class="card col myparts" data-tour="myparts"><div class="row"><h3 class="h2" style="font-size:18px">マイパーツ</h3><span class="muted">自作・外注した素材やウィジェットを、どの番組のシーンにも置けます</span></div>
-     <div class="row wrap"><label class="btn sm ai">${I("up")}画像・動画をアップロード<input type="file" accept="image/png,image/jpeg,image/gif,image/webp,video/webm,video/mp4" hidden onchange="V2.partUpload(this.files[0]);this.value=''"></label>
-      <span class="muted" style="font-size:12px">透過PNG・GIF・WebP（10MBまで）、WebM・MP4 動画（30MBまで、音なしでループ）</span></div>
-     <div class="row wrap" style="gap:8px"><input class="field" id="partUrl" style="flex:2;min-width:220px" placeholder="ウィジェットのURL（わんコメ・StreamElements などのOBS用URL）"><input class="field" id="partUrlName" style="flex:1;min-width:120px" maxlength="30" placeholder="名前（例：コメント欄）"><button class="btn sm" onclick="V2.partAddUrl()">${I("plus")}URLを追加</button></div>
+    return `<section class="card col myparts" data-tour="myparts">${chead("マイパーツ", "自作・外注した素材やウィジェットを、どの番組のシーンにも置けます。")}
+     <div class="col" style="gap:6px"><label class="btn sm ai" style="align-self:flex-start">${I("up")}画像・動画をアップロード<input type="file" accept="image/png,image/jpeg,image/gif,image/webp,video/webm,video/mp4" hidden onchange="V2.partUpload(this.files[0]);this.value=''"></label>
+      <p class="hint">透過PNG・GIF・WebP（10MBまで）、WebM・MP4 動画（30MBまで、音なしでループ）</p></div>
+     <div class="col" style="gap:8px"><input class="field" id="partUrl" placeholder="ウィジェットのURL（わんコメ・StreamElements などのOBS用URL）"><div class="row" style="gap:8px"><input class="field" id="partUrlName" style="flex:1" maxlength="30" placeholder="名前（例：コメント欄）"><button class="btn" onclick="V2.partAddUrl()">${I("plus")}URLを追加</button></div></div>
      ${list.length ? `<div class="plist">${list.map((p) => `<div class="pitem"><div class="pthumb">${partThumb(p)}</div><div class="col" style="gap:4px;min-width:0;flex:1"><input class="field sm" value="${esc(p.name)}" maxlength="30" onchange="V2.partRename('${p.id}',this.value)"><span class="muted" style="font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${partIcon(p.kind)} ${esc(M.PART_KINDS[p.kind])}${p.kind === "embed" ? "・" + esc(p.src) : ""}</span>${p.auto ? `<span class="autotag">いつも置く：${esc(autoScenes(p))}</span>` : ""}</div><button class="btn sm ghost" title="削除" onclick="V2.partDel('${p.id}')">${I("trash")}</button></div>`).join("")}</div>` : `<div class="empty">まだありません。追加したパーツは、スタジオの「マイパーツ」から各シーンに置けます。</div>`}
      ${list.some((p) => p.auto) && S.shows.length ? `<div class="row wrap" style="gap:8px"><button class="btn sm" onclick="V2.partAutoAll()">${I("plus")}「いつも置く」パーツを今ある番組にも置く</button><span class="muted" style="font-size:12px">すでに置いてあるシーンはそのままです</span></div>` : ""}
      <span class="muted" style="font-size:12px">${list.length} / ${M.MAX_PARTS}・一度登録すれば、どの番組でも使えます。スタジオで置いた後「いつも置く」にすると、新しく作る番組にも同じ位置で自動で入ります。</span></section>`;
@@ -481,39 +480,124 @@
   const autoScenes = (p) => M.SCENE_ORDER.filter((k) => p.auto?.[k]).map((k) => M.SCENES[k].label).join("・");
   const slotName = (n) => (n.startsWith("x_") ? (S.brand.parts || []).find((p) => "x_" + p.id === n)?.name || "マイパーツ" : M.SLOTS[n]);
 
+  // ---------- shared page pieces ----------
+  // Page title row: same spacing on every screen.
+  const phead = (eyebrow, title, right = "") =>
+    `<header class="phead"><div>${eyebrow ? `<div class="eyebrow">${eyebrow}</div>` : ""}<h1 class="h1">${title}</h1></div><span class="spacer"></span>${right}</header>`;
+  // Card title row: title, one line of help, optional action on the right.
+  const chead = (title, desc = "", action = "") => `<div class="chead"><div><h3>${title}</h3>${desc ? `<p>${desc}</p>` : ""}</div>${action}</div>`;
+  const COLOR_KEYS = [["main", "メイン"], ["accent", "アクセント"], ["sub", "サブ"], ["night", "背景"]];
+  // Brand colours: buttons that open the paint-app picker (not the OS one).
+  const colorFields = () =>
+    `<div class="sw">${COLOR_KEYS.map(([k, l]) => `<div class="col" style="gap:6px"><span class="lbl" style="margin:0">${l}</span><button type="button" class="swbtn" id="sw-${k}" onclick="V2.pickColor('${k}',this)"><i style="background:${S.brand.colors[k]}"></i><span class="num">${S.brand.colors[k]}</span></button></div>`).join("")}</div>`;
+  // Font choice: a list that shows each font in its own face.
+  const fontField = (k, label) => {
+    const f = M.FONTS[S.brand.fonts[k]] || M.FONTS.notoSans;
+    return `<div><span class="lbl">${label}</span><button type="button" class="field dd" onclick="V2.fontOpen('${k}',this)" style="font-family:${esc(f.css)}"><span>${esc(f.label)}</span></button></div>`;
+  };
+
+  const renderPreviews = () => renderSoon(60);
+  // Font list popover: every font drawn in its own face; hovering previews it
+  // on the whole page, clicking keeps it, leaving or Esc puts the old one back.
+  let fontPop = null;
+  function fontMenu(k, btn) {
+    if (fontPop) return fontPop.close(false);
+    if (!document.getElementById("allFonts")) {
+      const l = document.createElement("link");
+      l.id = "allFonts";
+      l.rel = "stylesheet";
+      l.href = "https://fonts.googleapis.com/css2?" + Object.values(M.FONTS).map((f) => "family=" + f.google).join("&") + "&display=swap";
+      document.head.append(l);
+    }
+    const original = S.brand.fonts[k];
+    const pop = document.createElement("div");
+    pop.className = "ddpop";
+    pop.setAttribute("role", "listbox");
+    pop.innerHTML = Object.entries(M.FONTS)
+      .map(([f, v]) => `<button type="button" role="option" data-f="${f}" class="${f === original ? "on" : ""}" style="font-family:${esc(v.css)}"><b>${esc(v.label.replace(/（.*$/, ""))}</b><span>${esc((v.label.match(/（(.*)）/) || [])[1] || "")}</span><em>配信 はじまるよ 123</em></button>`)
+      .join("");
+    document.body.append(pop);
+    const r = btn.getBoundingClientRect();
+    pop.style.minWidth = Math.max(260, r.width) + "px";
+    const h = pop.offsetHeight;
+    pop.style.left = Math.min(r.left, innerWidth - pop.offsetWidth - 8) + "px";
+    pop.style.top = (r.bottom + 6 + h > innerHeight - 8 ? Math.max(8, r.top - h - 6) : r.bottom + 6) + "px";
+    const apply = (f) => {
+      if (S.brand.fonts[k] === f) return;
+      S.brand.fonts[k] = f;
+      loadBrandFonts();
+      renderPreviews();
+    };
+    const close = (keep) => {
+      pop.remove();
+      document.removeEventListener("pointerdown", outside, true);
+      document.removeEventListener("keydown", keys, true);
+      fontPop = null;
+      if (!keep) apply(original);
+      else if (S.brand.fonts[k] !== original) saveBrand();
+      render();
+    };
+    const outside = (e) => !pop.contains(e.target) && close(false);
+    const keys = (e) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        close(false);
+      }
+    };
+    pop.addEventListener("mouseover", (e) => {
+      const b = e.target.closest("button[data-f]");
+      if (b) apply(b.dataset.f);
+    });
+    pop.addEventListener("mouseleave", () => apply(original));
+    pop.addEventListener("click", (e) => {
+      const b = e.target.closest("button[data-f]");
+      if (!b) return;
+      apply(b.dataset.f);
+      close(true);
+    });
+    setTimeout(() => {
+      document.addEventListener("pointerdown", outside, true);
+      document.addEventListener("keydown", keys, true);
+    });
+    fontPop = { close };
+  }
+
   // ---------- brand ----------
   SCREENS.brand = () => {
     const b = S.brand;
     const s = nextShow() || M.newShow({ kind: "song", title: "見本の番組", setlist: ["1曲目", "2曲目", "3曲目"] });
     return (
       nav("brand") +
-      `<main class="main pad"><div class="row"><div><div class="eyebrow">すべての番組の「見た目の元」</div><h1 class="h1">ブランドキット</h1></div><span class="spacer"></span><span id="saved" class="muted" style="font-weight:700">変更はすぐ反映されます</span></div>
-  <div class="brand"><div class="col" style="gap:18px">
-   <section class="card col"><h3 class="h2" style="font-size:18px">キャラクター</h3>
+      `<main class="main pad">${phead("すべての番組の「見た目の元」", "ブランドキット", `<span id="saved" class="muted" style="font-weight:700">変更はすぐ反映されます</span>`)}
+  <div class="brand"><div class="col bset">
+   <section class="card col" data-tour="chara">${chead("チャンネルと立ち絵", "待機・離席中・エンディングなどで、OBS にそのまま映ります。")}
     <label><span class="lbl">チャンネル名</span><input class="field" value="${esc(b.name)}" maxlength="40" oninput="V2.brand('name',this.value)"></label>
-    <div class="charaPrev" style="background-image:${b.character ? `url('${esc(b.character)}')` : "none"}"></div>
-    <div class="row wrap"><label class="btn sm">${I("up")}立ち絵をアップロード<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onchange="V2.upload(this.files[0])"></label>
-     <button class="btn sm" onclick="V2.brand('character','${M.SAMPLE_CHARA}')">見本に戻す</button><button class="btn sm ghost" onclick="V2.brand('character','')">立ち絵なし</button></div>
-    <p class="muted" style="margin:0">背景を透過したPNGがおすすめです（10MBまで）。</p>
-    <label><span class="lbl">VTube Studio のモデル名（メモ）</span><input class="field" value="${esc(b.vtsModel)}" maxlength="60" oninput="V2.brand('vtsModel',this.value)" placeholder="例：ゆきの_v2"></label>
-    <div class="vtsimg" data-tour="vtsimg"><span class="lbl">VTube Studio のモデルの見た目（スタジオの目安用）</span>
-     <div class="row" style="gap:12px;align-items:flex-start"><div class="vtsthumb">${b.vtsImage ? `<img src="${esc(b.vtsImage)}" alt="">` : "未設定"}</div>
-      <div class="col" style="gap:6px;flex:1"><button class="btn sm ai" onclick="V2.vtsGrab()">${I("vts")}VTube Studio の画面から取り込む</button>
-       <label class="btn sm">${I("up")}画像ファイルから<input type="file" accept="image/png,image/jpeg,image/webp" hidden onchange="V2.vtsUpload(this.files[0])"></label>
-       ${b.vtsImage ? `<button class="btn sm ghost" onclick="V2.brand('vtsImage','')">${I("x")}消す</button>` : ""}</div></div>
-     <p class="muted" style="margin:6px 0 0;line-height:1.6">「VTube Studio のモデル」を映すシーンで、スタジオと「本番の見え方」に薄く表示します（OBSには映りません）。VTube Studio の背景を単色（グリーンバックなど）にしてから取り込むと、背景を自動で消して切り抜きます。</p></div>
+    <div class="media"><div class="vtsthumb">${b.character ? `<img src="${esc(b.character)}" alt="">` : "なし"}</div>
+     <div class="col" style="gap:8px"><label class="btn sm">${I("up")}立ち絵をアップロード<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onchange="V2.upload(this.files[0])"></label>
+      <button class="btn sm" onclick="V2.brand('character','${M.SAMPLE_CHARA}')">見本に戻す</button>
+      <button class="btn sm ghost" onclick="V2.brand('character','')">立ち絵なし</button>
+      <p class="hint">背景を透過した PNG がおすすめです（10MBまで）。</p></div></div>
    </section>
-   <section class="card col"><div class="row"><h3 class="h2" style="font-size:18px">色</h3><span class="spacer"></span><button class="btn sm" onclick="V2.extract()" ${b.character ? "" : "disabled"}>${I("sparkle")}立ち絵から色を拾う</button></div>
-    <div class="sw">${[["main", "メイン"], ["accent", "アクセント"], ["sub", "サブ"], ["night", "背景"]].map(([k, l]) => `<label>${l}<input type="color" value="${b.colors[k]}" oninput="V2.color('${k}',this.value)"></label>`).join("")}</div>
+   <section class="card col" data-tour="vtsimg">${chead("VTube Studio のモデル", "「VTube Studio のモデル」を映すシーンで、スタジオと「本番の見え方」に薄く表示する目安です（OBSには映りません）。")}
+    <label><span class="lbl">モデル名（メモ）</span><input class="field" value="${esc(b.vtsModel)}" maxlength="60" oninput="V2.brand('vtsModel',this.value)" placeholder="例：ゆきの_v2"></label>
+    <div class="media"><div class="vtsthumb">${b.vtsImage ? `<img src="${esc(b.vtsImage)}" alt="">` : "未設定"}</div>
+     <div class="col" style="gap:8px"><button class="btn sm ai" onclick="V2.vtsGrab()">${I("vts")}VTube Studio の画面から取り込む</button>
+      <label class="btn sm">${I("up")}画像ファイルから<input type="file" accept="image/png,image/jpeg,image/webp" hidden onchange="V2.vtsUpload(this.files[0])"></label>
+      ${b.vtsImage ? `<button class="btn sm ghost" onclick="V2.brand('vtsImage','')">${I("x")}消す</button>` : ""}
+      <p class="hint">VTube Studio の背景を単色（グリーンバックなど）にしてから取り込むと、背景を自動で消して切り抜きます。</p></div></div>
+   </section>
+   <section class="card col">${chead("色", "4色で、すべての番組の見た目が決まります。")}
+    ${colorFields()}
+    <div class="row wrap" style="gap:8px"><button class="btn sm" onclick="V2.extract('character')" ${b.character ? "" : "disabled"}>${I("sparkle")}立ち絵から色を拾う</button><button class="btn sm" onclick="V2.extract('vts')" ${b.vtsImage ? "" : "disabled"}>${I("sparkle")}モデルから色を拾う</button></div>
     <div id="sugg" class="sugg"></div>
    </section>
-   <section class="card col"><h3 class="h2" style="font-size:18px">文字</h3>
-    ${[["head", "見出し"], ["body", "本文"], ["num", "数字"]].map(([k, l]) => `<label><span class="lbl">${l}</span><select class="field" onchange="V2.font('${k}',this.value)">${Object.entries(M.FONTS).map(([f, v]) => `<option value="${f}" ${b.fonts[k] === f ? "selected" : ""}>${esc(v.label)}</option>`).join("")}</select></label>`).join("")}
-    <span class="lbl">飾り</span><div class="row wrap">${Object.entries(M.MOTIFS).map(([k, l]) => `<button class="chip ${b.motif === k ? "on" : ""}" onclick="V2.brand('motif','${k}')">${l}</button>`).join("")}</div>
-   </section></div>
-   <div class="col" style="gap:18px;min-width:0"><section class="card"><div class="row"><h3 class="h2" style="font-size:18px">この見た目でできる画面</h3><span class="muted">「${esc(s.title)}」で表示中</span></div>
-    <div class="grid2" style="margin-top:14px">${["wait", "main", "brb", "end"].map((k) => `<div class="col" style="gap:6px">${stage(s, k)}<b>${esc(sceneOf(s, k).label)}</b></div>`).join("")}</div></section>
+   <section class="card col" data-tour="fonts">${chead("文字", "フォントは選ぶ前に、上にのせるだけでプレビューに反映されます。")}
+    <div class="col" style="gap:12px">${fontField("head", "見出し")}${fontField("body", "本文")}${fontField("num", "数字")}</div>
+    <div><span class="lbl">飾り</span><div class="row wrap" style="gap:8px">${Object.entries(M.MOTIFS).map(([k, l]) => `<button class="chip ${b.motif === k ? "on" : ""}" onclick="V2.brand('motif','${k}')">${l}</button>`).join("")}</div></div>
+   </section>
    ${myPartsCard()}</div>
+   <aside class="card col bprev">${chead("この見た目でできる画面", `「${esc(s.title)}」で表示中`)}
+    <div class="grid2">${["wait", "main", "brb", "end"].map((k) => `<div class="col" style="gap:6px">${stage(s, k)}<b>${esc(sceneOf(s, k).label)}</b></div>`).join("")}</div></aside>
   </div></main>`
     );
   };
@@ -868,12 +952,12 @@
       ["[data-tour=preview]", "本番の見え方", "OBSに実際に映る画面を、シーンの順番と切り替えの演出つきで確認できます。"],
     ],
     brand: [
-      [".charaPrev", "立ち絵", "待機やエンディングなどに映す立ち絵の画像です。背景を透過したPNGがおすすめです。VTube Studio のモデルを映すシーンでは、位置の目安としてだけ使われます。"],
+      ["[data-tour=chara]", "チャンネルと立ち絵", "待機やエンディングなどに映す立ち絵の画像です。背景を透過したPNGがおすすめです。VTube Studio のモデルを映すシーンでは、位置の目安としてだけ使われます。"],
       ["[data-tour=vtsimg]", "VTube Studio のモデルの見た目", "VTube Studio の画面を一度取り込むと、スタジオの目安の立ち絵が実際のモデルの見た目になります。"],
       [".sw", "色", "メイン・アクセント・サブ・背景の4色で、すべての画面の色が決まります。「立ち絵から色を拾う」もできます。"],
+      ["[data-tour=fonts]", "文字", "見出し・本文・数字のフォントを選びます。一覧で上にのせると、すぐプレビューに反映されます。"],
       ["[data-tour=myparts]", "マイパーツ", "自作・外注したコメント欄や枠、ロゴ、動く素材、ウィジェットのURLを登録しておくと、スタジオからどのシーンにも置けます。"],
-      [".brand select.field", "文字", "見出し・本文・数字のフォントを選びます。"],
-      [".brand .grid2", "この見た目でできる画面", "変更はすぐここに反映され、保存も自動です。"],
+      [".bprev", "この見た目でできる画面", "変更はすぐここに反映され、保存も自動です。"],
     ],
     live: [
       [".pgm", "いま映っている画面", "OBSに出ている画面と同じものです。"],
@@ -1546,6 +1630,43 @@
       saveBrand();
       renderSoon(120);
     },
+    pickColor(k, btn) {
+      if (!window.ColorPicker) return;
+      if (ColorPicker.isOpen()) return ColorPicker.close(true);
+      const label = COLOR_KEYS.find(([x]) => x === k)?.[1] || "色";
+      const show = (v) => {
+        const el = document.getElementById("sw-" + k);
+        if (!el) return;
+        el.querySelector("i").style.background = v;
+        el.querySelector("span").textContent = v;
+      };
+      const set = (v) => {
+        v = v.slice(0, 7).toUpperCase();
+        S.brand.colors[k] = v;
+        show(v);
+        renderPreviews();
+      };
+      const original = S.brand.colors[k];
+      ColorPicker.open(btn, {
+        value: original,
+        label,
+        noAlpha: true,
+        theme: "paper",
+        onInput: set,
+        onCommit(v) {
+          set(v);
+          saveBrand();
+          render();
+        },
+        onCancel() {
+          set(original);
+          render();
+        },
+      });
+    },
+    fontOpen(k, btn) {
+      fontMenu(k, btn);
+    },
     font(k, v) {
       S.brand.fonts[k] = v;
       saveBrand();
@@ -1789,6 +1910,7 @@
     const r = route();
     const fn = SCREENS[r.name] || SCREENS.home;
     const key = r.name + "/" + r.id;
+    const sameScreen = key === lastRoute;
     if (key !== lastRoute) {
       if (r.name !== "studio") undoStack.length = 0;
       if (r.name !== "new") S.ui.wiz = r.name === "new" ? S.ui.wiz : null;
@@ -1796,10 +1918,13 @@
     }
     if (r.name === "live" && showById(r.id)) attachDesk(showById(r.id));
     else detachDesk();
+    // Same screen re-rendered: keep where each scroll area was.
+    const scrolls = sameScreen ? [...root.querySelectorAll(".main,[data-scroll]")].map((el) => el.scrollTop) : null;
     const focus = document.activeElement;
     const fid = focus && (focus.getAttribute("oninput") || focus.getAttribute("onchange"));
     const caret = focus && "selectionStart" in focus ? [focus.selectionStart, focus.selectionEnd] : null;
     root.innerHTML = fn(r.params, r.id);
+    if (scrolls) [...root.querySelectorAll(".main,[data-scroll]")].forEach((el, i) => scrolls[i] != null && (el.scrollTop = scrolls[i]));
     // Keep typing focus across re-renders.
     if (fid) {
       const again = [...root.querySelectorAll("input,textarea")].find((el) => (el.getAttribute("oninput") || el.getAttribute("onchange")) === fid);
