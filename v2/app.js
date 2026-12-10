@@ -1507,7 +1507,21 @@
     return { name: parts[0] || "home", id: parts[1], params: new URLSearchParams(qs || "") };
   }
   let lastRoute = "";
+  // Japanese IME: re-rendering replaces the focused input and cancels the
+  // conversion mid-word, so wait until the composition is committed.
+  let composing = false, renderPending = false;
+  addEventListener("compositionstart", () => (composing = true), true);
+  addEventListener(
+    "compositionend",
+    () => {
+      composing = false;
+      if (renderPending) setTimeout(() => !composing && render(), 0);
+    },
+    true,
+  );
   function render() {
+    if (composing && root.contains(document.activeElement)) return (renderPending = true);
+    renderPending = false;
     const r = route();
     const fn = SCREENS[r.name] || SCREENS.home;
     const key = r.name + "/" + r.id;
