@@ -384,6 +384,20 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bac
 .live input[type=range]::-webkit-slider-runnable-track{background:var(--nline)}
 .live input[type=range]::-moz-range-track{background:var(--nline)}
 
+/* background picker */
+.bgtiles{display:grid;grid-template-columns:repeat(auto-fill,112px);gap:10px}
+.bgtile{display:flex;flex-direction:column;gap:5px;padding:0;text-align:left;cursor:pointer}
+.bgtile b{font-size:11.5px;font-weight:700;color:var(--ink2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bgmini{position:relative;display:grid;place-items:center;width:112px;height:63px;border-radius:9px;overflow:hidden;border:1px solid var(--line2);background:repeating-conic-gradient(#e6ded0 0% 25%,#f4efe6 0% 50%) 0 0/12px 12px;color:var(--ink3)}
+.bgmini .bgx{inset:auto;left:0;top:0;width:1920px;height:1080px;transform:scale(.0583);transform-origin:0 0}
+.bgtile:hover .bgmini{border-color:var(--ink3)}
+.bgtile.on .bgmini{outline:3px solid var(--shu);outline-offset:1px;border-color:transparent}
+.bgtile.on b{color:var(--shu)}
+.bgtile.add .bgmini{border-style:dashed;background:var(--card)}
+.swbtn.sm{width:auto;height:38px;min-width:120px}
+.swbtn.sm i{width:26px;height:26px}
+.swbtn.off{opacity:.6}
+.settings .bgcard{grid-column:1/-1}
 /* studio top bar on narrow windows: labels give way so every button stays reachable */
 @media (max-width: 1100px){
   .stop{gap:8px;padding:0 12px}

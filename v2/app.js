@@ -275,6 +275,7 @@
     <div class="card"><span class="lbl">長さ</span><div class="row"><input class="field num" type="number" min="0" max="600" value="${sc.minutes}" style="width:90px" oninput="V2.sc('minutes',Math.max(0,Number(this.value)||0))"><span class="muted">分（0 = 必要なときだけ）</span></div></div>
     <div class="card"><span class="lbl">切り替えの演出</span><div class="seg">${Object.entries(M.TRANSITIONS).map(([k, l]) => `<button class="${sc.transition === k ? "on" : ""}" onclick="V2.sc('transition','${k}')">${l}</button>`).join("")}</div></div>
     ${vtsSceneCard(sc)}
+    <div class="card bgcard" data-tour="scenebg"><span class="lbl">このシーンの背景</span>${bgPicker("scene")}</div>
    </div>`;
   }
   // VTube Studio settings of one scene: where the model stands, its size and a
@@ -565,6 +566,54 @@
     fontPop = { close };
   }
 
+  // ---------- backgrounds ----------
+  function bgSave(t, bg) {
+    if (t === "brand") {
+      S.brand.bg = M.normalizeBg(bg);
+      saveBrand();
+    } else {
+      const s = cur();
+      sceneOf(s, S.ui.scene).bg = M.normalizeBg(bg);
+      saveShow(s);
+    }
+    render();
+  }
+  // target "brand" = いつもの背景 (all shows), "scene" = this scene only.
+  const bgTarget = (t) => (t === "brand" ? S.brand : sceneOf(cur(), S.ui.scene));
+  const bgTile = (style, cls, label, on, click, inner = "") =>
+    `<button type="button" class="bgtile ${on ? "on" : ""}" onclick="${click}" title="${esc(label)}"><span class="bgmini"><span class="bgx ${cls}" style="${style}">${inner}</span></span><b>${esc(label)}</b></button>`;
+  function bgPicker(t) {
+    const tgt = bgTarget(t);
+    if (!tgt) return "";
+    const own = tgt.bg;
+    const cur_ = own || (t === "scene" ? null : M.DEFAULT_BG);
+    const vars = R.vars(S.brand);
+    const tpls = Object.entries(M.BG_TEMPLATES)
+      .map(([k, v]) => bgTile(vars, "bg-" + k, v.label, cur_?.kind === "tpl" && cur_.tpl === k, `V2.bgTpl('${t}','${k}')`))
+      .join("");
+    const media = (S.brand.parts || []).filter((p) => p.kind !== "embed");
+    const mine = media
+      .map((p) =>
+        bgTile(vars, "", p.name, cur_?.kind === "part" && cur_.id === p.id, `V2.bgPart('${t}','${p.id}')`, p.kind === "video" ? `<video src="${esc(p.src)}" muted loop autoplay playsinline></video>` : `<span class="bgimg" style="background-image:url('${esc(p.src)}')"></span>`),
+      )
+      .join("");
+    const isColor = cur_?.kind === "color";
+    const col = isColor ? cur_ : { c1: S.brand.colors.night, c2: S.brand.colors.sub, angle: 160 };
+    return `<div class="col bgpick" style="gap:12px">
+     ${t === "scene" ? `<div class="seg"><button class="${own ? "" : "on"}" onclick="V2.bgInherit()">いつもの背景（ブランドキット）</button><button class="${own ? "on" : ""}" onclick="V2.bgTpl('scene','${M.bgFor(S.brand, null).kind === "tpl" ? M.bgFor(S.brand, null).tpl : "brand"}')">このシーンだけ変える</button></div>` : ""}
+     ${t === "scene" && !own ? "" : `<div><span class="lbl">テンプレート（ブランドカラーで色がつきます）</span><div class="bgtiles">${tpls}</div></div>
+     <div><span class="lbl">自分の画像・動画</span><div class="bgtiles">${mine}<label class="bgtile add" title="画像・動画をアップロード"><span class="bgmini">${I("up")}</span><b>アップロード</b><input type="file" accept="image/png,image/jpeg,image/gif,image/webp,video/webm,video/mp4" hidden onchange="V2.bgUpload('${t}',this.files[0]);this.value=''"></label></div>
+      ${cur_?.kind === "part" ? `<label class="row" style="gap:10px;margin-top:10px"><span class="muted" style="white-space:nowrap">暗くする</span><input type="range" min="0" max="80" value="${cur_.dim || 0}" style="flex:1" oninput="this.nextElementSibling.textContent=this.value+'%'" onchange="V2.bgDim('${t}',Number(this.value))"><span class="num muted" style="width:40px;text-align:right">${cur_.dim || 0}%</span></label>` : `<p class="hint" style="margin-top:6px">アップロードした背景はマイパーツにも入り、どの番組でも使えます（1920×1080 がおすすめ）。</p>`}</div>
+     <div><span class="lbl">単色・グラデーション</span><div class="row wrap" style="gap:8px">
+      <button type="button" class="swbtn sm ${isColor ? "" : "off"}" id="bgc1-${t}" onclick="V2.bgColorPick('${t}','c1',this)"><i style="background:${col.c1}"></i><span class="num">${col.c1}</span></button>
+      <button type="button" class="swbtn sm ${isColor ? "" : "off"}" id="bgc2-${t}" onclick="V2.bgColorPick('${t}','c2',this)"><i style="background:${col.c2 || "transparent"}"></i><span class="num">${col.c2 || "単色"}</span></button>
+      ${isColor ? "" : `<span class="hint">色を選ぶと単色・グラデーションに切り替わります</span>`}
+      ${isColor && col.c2 ? `<div class="seg">${[[90, "→"], [180, "↓"], [135, "↘"], [45, "↗"]].map(([a, l]) => `<button class="${col.angle === a ? "on" : ""}" onclick="V2.bgAngle('${t}',${a})" title="${a}°">${l}</button>`).join("")}</div><button class="btn sm ghost" onclick="V2.bgSolid('${t}')">単色にする</button>` : ""}
+     </div></div>`}
+     ${t === "scene" ? `<div class="row wrap" style="gap:8px"><button class="btn sm" onclick="V2.bgAll()">${I("copy")}この背景を番組の全シーンに使う</button>${own ? `<button class="btn sm ghost" onclick="V2.bgToBrand()">いつもの背景にする</button>` : ""}</div>` : ""}
+    </div>`;
+  }
+
   // ---------- brand ----------
   SCREENS.brand = () => {
     const b = S.brand;
@@ -598,6 +647,7 @@
     <div class="col" style="gap:12px">${fontField("head", "見出し")}${fontField("body", "本文")}${fontField("num", "数字")}</div>
     <div><span class="lbl">飾り</span><div class="row wrap" style="gap:8px">${Object.entries(M.MOTIFS).map(([k, l]) => `<button class="chip ${b.motif === k ? "on" : ""}" onclick="V2.brand('motif','${k}')">${l}</button>`).join("")}</div></div>
    </section>
+   <section class="card col" data-tour="bg">${chead("背景", "すべての番組の「いつもの背景」です。シーンごとの変更はスタジオでできます。")}${bgPicker("brand")}</section>
    ${myPartsCard()}</div>
    <aside class="card col bprev">${chead("この見た目でできる画面", `「${esc(s.title)}」で表示中`)}
     <div class="grid2">${["wait", "main", "brb", "end"].map((k) => `<div class="col" style="gap:6px">${stage(s, k)}<b>${esc(sceneOf(s, k).label)}</b></div>`).join("")}</div></aside>
@@ -970,6 +1020,7 @@
       ["[data-tour=vtsimg]", "VTube Studio のモデルの見た目", "VTube Studio の画面を一度取り込むと、スタジオの目安の立ち絵が実際のモデルの見た目になります。"],
       [".sw", "色", "メイン・アクセント・サブ・背景の4色で、すべての画面の色が決まります。「立ち絵から色を拾う」もできます。"],
       ["[data-tour=fonts]", "文字", "見出し・本文・数字のフォントを選びます。一覧で上にのせると、すぐプレビューに反映されます。"],
+      ["[data-tour=bg]", "背景", "サイトのテンプレートや、自分の画像・動画、単色・グラデーションから選べます。ここで選んだ背景がすべての番組の基本になります。"],
       ["[data-tour=myparts]", "マイパーツ", "自作・外注したコメント欄や枠、ロゴ、動く素材、ウィジェットのURLを登録しておくと、スタジオからどのシーンにも置けます。"],
       [".bprev", "この見た目でできる画面", "変更はすぐここに反映され、保存も自動です。"],
     ],
@@ -1298,15 +1349,21 @@
     partDel(id) {
       if (!confirm("このパーツを削除しますか？置いてあるシーンからも外れます")) return;
       S.brand.parts = (S.brand.parts || []).filter((x) => x.id !== id);
+      if (S.brand.bg?.kind === "part" && S.brand.bg.id === id) S.brand.bg = null;
       saveBrand();
       for (const sh of S.shows) {
         let changed = false;
-        for (const sc of sh.scenes)
+        for (const sc of sh.scenes) {
+          if (sc.bg?.kind === "part" && sc.bg.id === id) {
+            sc.bg = null;
+            changed = true;
+          }
           if ((sc.extras || []).some((e) => e.id === id)) {
             sc.extras = sc.extras.filter((e) => e.id !== id);
             delete sc.custom["x_" + id];
             changed = true;
           }
+        }
         if (changed) saveShow(sh, true);
       }
       render();
@@ -1688,6 +1745,88 @@
       S.brand.colors[k] = v.toUpperCase();
       saveBrand();
       renderSoon(120);
+    },
+    bgTpl(t, tpl) {
+      bgSave(t, { kind: "tpl", tpl });
+    },
+    bgPart(t, id) {
+      const prev = bgTarget(t)?.bg;
+      bgSave(t, { kind: "part", id, dim: prev?.kind === "part" ? prev.dim : 0 });
+    },
+    bgDim(t, dim) {
+      const b = bgTarget(t)?.bg;
+      if (b?.kind === "part") bgSave(t, { ...b, dim });
+    },
+    bgAngle(t, angle) {
+      const b = bgTarget(t)?.bg;
+      if (b?.kind === "color") bgSave(t, { ...b, angle });
+    },
+    bgSolid(t) {
+      const b = bgTarget(t)?.bg;
+      if (b?.kind === "color") bgSave(t, { kind: "color", c1: b.c1, angle: b.angle });
+    },
+    bgColorPick(t, which, btn) {
+      if (!window.ColorPicker) return;
+      if (ColorPicker.isOpen()) return ColorPicker.close(true);
+      const tgt = bgTarget(t);
+      const base = tgt.bg?.kind === "color" ? { ...tgt.bg } : { kind: "color", c1: S.brand.colors.night, angle: 160 };
+      const original = tgt.bg;
+      const set = (v) => {
+        tgt.bg = { ...base, [which]: v.slice(0, 7).toUpperCase() };
+        renderPreviews();
+      };
+      ColorPicker.open(btn, {
+        value: base[which] || S.brand.colors.sub,
+        label: which === "c1" ? "背景の色" : "グラデーションの2色目",
+        noAlpha: true,
+        theme: "paper",
+        onInput: set,
+        onCommit(v) {
+          set(v);
+          bgSave(t, tgt.bg);
+        },
+        onCancel() {
+          tgt.bg = original;
+          render();
+        },
+      });
+    },
+    async bgUpload(t, file) {
+      if (!file) return;
+      if ((S.brand.parts || []).length >= M.MAX_PARTS) return toast(`マイパーツは${M.MAX_PARTS}個までです`);
+      try {
+        const url = await uploadBlob(file, file.name);
+        const id = "p" + crypto.randomUUID().slice(0, 8);
+        S.brand.parts = [...(S.brand.parts || []), { id, kind: /\.(webm|mp4)$/.test(url) ? "video" : "image", src: url, name: ("背景 " + file.name.replace(/\.[^.]+$/, "")).slice(0, 30) }];
+        saveBrand();
+        bgSave(t, { kind: "part", id, dim: 0 });
+        toast("背景にしました（マイパーツにも入っています）");
+      } catch (e) {
+        toast(e.message);
+      }
+    },
+    bgInherit() {
+      const s = cur();
+      sceneOf(s, S.ui.scene).bg = null;
+      saveShow(s);
+      render();
+    },
+    bgAll() {
+      const s = cur();
+      const bg = sceneOf(s, S.ui.scene).bg;
+      for (const x of s.scenes) x.bg = bg ? { ...bg } : null;
+      saveShow(s);
+      render();
+      toast(bg ? "全シーンをこの背景にしました" : "全シーンを「いつもの背景」にしました");
+    },
+    bgToBrand() {
+      const s = cur();
+      const bg = sceneOf(s, S.ui.scene).bg;
+      if (!bg) return;
+      S.brand.bg = { ...bg };
+      saveBrand();
+      render();
+      toast("ブランドキットの「いつもの背景」にしました");
     },
     pickColor(k, btn) {
       if (!window.ColorPicker) return;
