@@ -97,7 +97,7 @@
       ["brand", "ブランド", "#/brand"],
       ["live", "本番卓", s ? `#/live/${s.id}` : "#/new"],
     ];
-    return `<nav class="nav"><a href="#/" class="logo" style="padding:0;width:42px">${I("logo")}</a>${items.map(([k, l, h]) => `<a href="${h}" class="${k === on ? "on" : ""}">${I(k)}<span>${l}</span></a>`).join("")}<div class="sp"></div><button class="help" onclick="V2.tour()" title="この画面の使い方をもう一度見る"><b>?</b><span>使い方</span></button><a href="/studio/legacy" title="以前のエディター（YouTube連携もここ）">${I("gear")}<span style="font-size:10px">旧版</span></a><div class="me" style="background-image:${S.brand.character ? `url('${esc(S.brand.character)}')` : "none"}"></div></nav>`;
+    return `<nav class="nav"><a href="#/" class="logo" style="padding:0;width:42px">${I("logo")}</a>${items.map(([k, l, h]) => `<a href="${h}" class="${k === on ? "on" : ""}">${I(k)}<span>${l}</span></a>`).join("")}<div class="sp"></div><button class="help" onclick="V2.tour()" title="この画面の使い方をもう一度見る"><b>?</b><span>使い方</span></button><div class="me" style="background-image:${S.brand.character ? `url('${esc(S.brand.character)}')` : "none"}"></div></nav>`;
   };
   function nextShow() {
     const now = Date.now();
