@@ -147,7 +147,8 @@ module.exports = function mountStudio(app, { db, hub, requireUser, dataDir, feat
     res.json({ ok: true, overlays: hub.count(req.user.id) });
   });
 
-  const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 1 } });
+  // Images up to 10MB; short looping videos (WebM / MP4) for own parts up to 30MB.
+  const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 30 * 1024 * 1024, files: 1 } });
   app.post("/api/images", requireUser, upload.single("image"), (req, res) => {
     const b = req.file?.buffer;
     let ext;
@@ -155,7 +156,10 @@ module.exports = function mountStudio(app, { db, hub, requireUser, dataDir, feat
     else if (b?.[0] === 255 && b?.[1] === 216 && b?.[2] === 255) ext = "jpg";
     else if (/^GIF8[79]a$/.test(b?.subarray(0, 6).toString())) ext = "gif";
     else if (b?.subarray(0, 4).toString() === "RIFF" && b?.subarray(8, 12).toString() === "WEBP") ext = "webp";
-    if (!ext) return res.status(400).json({ error: "PNG / JPEG / GIF / WebP 画像を選択してください" });
+    else if (b?.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3]))) ext = "webm";
+    else if (b?.subarray(4, 8).toString() === "ftyp") ext = "mp4";
+    if (!ext) return res.status(400).json({ error: "PNG / JPEG / GIF / WebP 画像、または WebM / MP4 動画を選択してください" });
+    if (!["webm", "mp4"].includes(ext) && b.length > 10 * 1024 * 1024) return res.status(400).json({ error: "画像は10MBまでです" });
     const dir = userImageDir(req.user.id);
     try {
       fs.mkdirSync(dir, { recursive: true });
@@ -171,7 +175,7 @@ module.exports = function mountStudio(app, { db, hub, requireUser, dataDir, feat
 
   app.use(["/api/scene", "/api/scenes", "/api/images"], (err, req, res, next) => {
     res.status(err.status || (err instanceof multer.MulterError ? 400 : 500)).json({
-      error: err.code === "LIMIT_FILE_SIZE" ? "画像は10MB以下にしてください" : "データを処理できませんでした",
+      error: err.code === "LIMIT_FILE_SIZE" ? "ファイルが大きすぎます（画像は10MB・動画は30MBまで）" : "データを処理できませんでした",
     });
   });
 

@@ -91,6 +91,33 @@
   const str = (v, max, d = "") => (typeof v === "string" ? v.slice(0, max) : d);
   const num = (v, min, max, d) => (typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : d);
   const pick = (v, map, d) => (typeof v === "string" && Object.hasOwn(map, v) ? v : d);
+  const mediaUrl = (v) => (typeof v === "string" && /^\/uploads\/u\/\d+\/[\w-]+\.(png|jpg|gif|webp|webm|mp4)$/.test(v) ? v : "");
+  const httpsUrl = (v) => {
+    if (typeof v !== "string" || v.length > 800) return "";
+    try {
+      const u = new URL(v);
+      return u.protocol === "https:" || (u.protocol === "http:" && ["localhost", "127.0.0.1"].includes(u.hostname)) ? u.href : "";
+    } catch {
+      return "";
+    }
+  };
+  // The streamer's own parts (made themselves or commissioned): pictures,
+  // looping videos, or a widget URL (comment list, alerts... e.g. わんコメ).
+  const PART_KINDS = { image: "画像", video: "動画", embed: "ウィジェット（URL）" };
+  const MAX_PARTS = 24;
+  function normalizeParts(list) {
+    const out = [], seen = new Set();
+    for (const p of Array.isArray(list) ? list : []) {
+      if (!p || typeof p !== "object" || !/^[\w-]{4,24}$/.test(p.id) || seen.has(p.id)) continue;
+      const kind = pick(p.kind, PART_KINDS, "");
+      const src = kind === "embed" ? httpsUrl(p.src) : mediaUrl(p.src);
+      if (!kind || !src) continue;
+      seen.add(p.id);
+      out.push({ id: p.id, kind, src, name: str(p.name, 30, "").trim() || PART_KINDS[kind] });
+      if (out.length >= MAX_PARTS) break;
+    }
+    return out;
+  }
   const imageUrl = (v) => (typeof v === "string" && (/^\/uploads\/u\/\d+\/[\w-]+\.(png|jpg|gif|webp)$/.test(v) || v === SAMPLE_CHARA) ? v : "");
 
   function defaultBrand() {
@@ -102,6 +129,7 @@
       motif: "star",
       vtsModel: "",
       vtsImage: "",
+      parts: [],
     };
   }
   function normalizeBrand(b) {
@@ -118,6 +146,7 @@
       vtsModel: str(b.vtsModel, 60),
       // Snapshot of the VTube Studio model (guide in the studio only, never in OBS).
       vtsImage: imageUrl(b.vtsImage) === SAMPLE_CHARA ? "" : imageUrl(b.vtsImage),
+      parts: normalizeParts(b.parts),
     };
   }
 
@@ -205,6 +234,7 @@
       vtsHotkey: "",
       text: texts[key],
       parts: {},
+      extras: [],
       custom: {},
     };
   }
@@ -239,8 +269,14 @@
     s = s && typeof s === "object" ? s : {};
     const parts = {};
     for (const k of Object.keys(SLOTS)) if (s.parts && s.parts[k] === false) parts[k] = false;
+    const extras = [];
+    for (const x of Array.isArray(s.extras) ? s.extras : []) {
+      if (!x || !/^[\w-]{4,24}$/.test(x.id) || extras.some((e) => e.id === x.id)) continue;
+      extras.push({ id: x.id, layer: x.layer === "back" ? "back" : "front" });
+      if (extras.length >= 12) break;
+    }
     const custom = {};
-    for (const k of Object.keys(SLOTS)) {
+    for (const k of [...Object.keys(SLOTS), ...extras.map((x) => "x_" + x.id)]) {
       const v = normalizeSlot(s.custom && s.custom[k]);
       if (v) custom[k] = v;
     }
@@ -258,6 +294,7 @@
       vtsHotkey: str(s.vtsHotkey, 64, "").trim(),
       text: str(s.text, 80, d.text),
       parts,
+      extras,
       custom,
     };
   }
@@ -305,10 +342,12 @@
       if (scene.parts[k] === false) continue;
       out[k] = { ...v, ...(scene.custom[k] || {}) };
     }
+    // Own parts placed in this scene ("x_<part id>"), centred until moved.
+    for (const x of scene.extras || []) out["x_" + x.id] = { x: 560, y: 240, w: 800, h: 450, ...(scene.custom["x_" + x.id] || {}) };
     return out;
   }
 
-  const api = { KINDS, SCENES, SCENE_ORDER, LAYOUTS, CHARA_MODES, TRANSITIONS, VTS_POS, VTS_PRESETS, vtsTarget, normalizeVtsPos, FONTS, MOTIFS, SLOTS, TEXT_SLOTS, SAMPLE_CHARA, defaultBrand, normalizeBrand, newShow, normalizeShow, defaultLive, normalizeLive, defaultSlots, slotsFor, defaultScene };
+  const api = { KINDS, SCENES, SCENE_ORDER, LAYOUTS, CHARA_MODES, TRANSITIONS, VTS_POS, VTS_PRESETS, vtsTarget, normalizeVtsPos, FONTS, MOTIFS, SLOTS, TEXT_SLOTS, SAMPLE_CHARA, PART_KINDS, MAX_PARTS, normalizeParts, httpsUrl, defaultBrand, normalizeBrand, newShow, normalizeShow, defaultLive, normalizeLive, defaultSlots, slotsFor, defaultScene };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.V2Model = api;
 })(typeof window !== "undefined" ? window : globalThis);

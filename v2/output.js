@@ -39,6 +39,12 @@
         while (wrap.firstChild && wrap.firstChild !== layer) wrap.firstChild.remove();
       }, 700);
     } else {
+      // Same scene: keep running widgets/videos instead of reloading them.
+      for (const el of layer.querySelectorAll("iframe,video")) {
+        const slot = el.closest("[data-slot]")?.dataset.slot;
+        const old = [...wrap.querySelectorAll(`[data-slot="${slot}"] ${el.tagName}`)].find((o) => o.getAttribute("src") === el.getAttribute("src"));
+        if (old) el.replaceWith(old);
+      }
       wrap.replaceChildren(layer);
     }
     shownScene = state.live.scene;

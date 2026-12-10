@@ -297,6 +297,7 @@
     return `<div><h3>このシーンのパーツ</h3><p class="muted" style="margin:4px 0 10px">枠に入れる中身は番組の内容から自動で入ります</p>
     <div class="col" style="gap:8px">${Object.keys(slots).map((k) => `<label class="part"><input type="checkbox" ${sc.parts[k] === false ? "" : "checked"} onchange="V2.part('${k}',this.checked)"><b style="flex:1">${M.SLOTS[k]}</b></label>${k === "chara" && sc.parts.chara !== false ? charaChoice(sc) : ""}`).join("")}</div></div>
    ${["wait", "brb", "end"].includes(sc.key) ? `<label><span class="lbl">大きな文字</span><textarea class="field" rows="2" maxlength="80" oninput="V2.sc('text',this.value)">${esc(sc.text)}</textarea></label>` : ""}
+   ${scenePartsPanel(sc)}
    <div class="col"><h3>番組の中身</h3>
     <label><span class="lbl">開始日時</span><input class="field" type="datetime-local" value="${toLocalInput(s.startAt)}" onchange="V2.set('startAt',new Date(this.value).toISOString())"></label>
     ${s.kind === "song" || s.setlist.length ? `<label><span class="lbl">セトリ（1行に1曲）</span><textarea class="field" rows="6" oninput="V2.set('setlist',this.value.split('\\n').map(x=>x.trim()).filter(Boolean))">${esc(s.setlist.join("\n"))}</textarea></label>` : ""}
@@ -324,7 +325,7 @@
      <button title="元に戻す（Ctrl+Z）" onclick="V2.undo()" ${undoStack.length ? "" : "disabled"}>${I("undo")}</button>
     </div><span class="muted" style="font-weight:700">クリックで選択・Shift+クリックで複数選択・ドラッグで移動・矢印キーで1px（Shiftで10px）</span></div>
    <div class="canvaswrap" id="canvas" style="width:${w}px;height:${Math.round((w * 9) / 16)}px">${stage(s, sc.key, w, { selected: [] })}
-    ${Object.entries(slots).map(([n, b]) => `<div class="hit ${sel.includes(n) ? "sel" : ""}" data-slot="${n}" style="left:${b.x * k}px;top:${b.y * k}px;width:${b.w * k}px;height:${b.h * k}px"><span class="nm">${M.SLOTS[n]}</span><span class="rs" data-rs="${n}"></span></div>`).join("")}
+    ${Object.entries(slots).map(([n, b]) => `<div class="hit ${sel.includes(n) ? "sel" : ""}" data-slot="${n}" style="left:${b.x * k}px;top:${b.y * k}px;width:${b.w * k}px;height:${b.h * k}px"><span class="nm">${esc(slotName(n))}</span><span class="rs" data-rs="${n}"></span></div>`).join("")}
    </div>
    <div class="card" style="padding:14px 16px"><div class="row wrap"><b>この配置をほかのシーンにも使う</b><span class="muted">同じパーツがあるシーンに、位置と大きさをコピーします</span></div>
     <div class="row wrap" style="margin-top:10px">${others.map((x) => `<label class="chip"><input type="checkbox" class="cp" value="${x.key}" ${x.on ? "checked" : ""}>${esc(x.label)}</label>`).join("")}<span class="spacer"></span><button class="btn sm ai" onclick="V2.copyLayout()">${I("copy")}コピーする</button></div></div>`;
@@ -335,7 +336,7 @@
     const one = sel.length === 1 ? slots[sel[0]] : null;
     return `<div><h3>レイヤー</h3><div class="col layers" style="gap:6px;margin-top:8px">${Object.keys(slots)
       .reverse()
-      .map((n) => `<div class="part ${sel.includes(n) ? "sel" : ""}" onclick="V2.select('${n}',event.shiftKey)"><b style="flex:1">${M.SLOTS[n]}</b>${sc.custom[n] ? `<span class="tag">調整済み</span>` : ""}</div>`)
+      .map((n) => `<div class="part ${sel.includes(n) ? "sel" : ""}" onclick="V2.select('${n}',event.shiftKey)"><b style="flex:1">${esc(slotName(n))}</b>${sc.custom[n] ? `<span class="tag">調整済み</span>` : ""}</div>`)
       .join("")}</div></div>
    ${
      one
@@ -434,6 +435,35 @@
     );
   };
 
+  // ---------- own parts (マイパーツ) ----------
+  // Pictures, looping videos and widget URLs the streamer already has
+  // (self-made or commissioned). Kept in the brand kit, placed per scene.
+  const partIcon = (k) => ({ image: "🖼", video: "🎞", embed: "🧩" })[k];
+  const partThumb = (p) =>
+    p.kind === "image" ? `<img src="${esc(p.src)}" alt="">` : p.kind === "video" ? `<video src="${esc(p.src)}" muted loop autoplay playsinline></video>` : `<span>🧩</span>`;
+  function myPartsCard() {
+    const list = S.brand.parts || [];
+    return `<section class="card col myparts" data-tour="myparts"><div class="row"><h3 class="h2" style="font-size:18px">マイパーツ</h3><span class="muted">自作・外注した素材やウィジェットを、どの番組のシーンにも置けます</span></div>
+     <div class="row wrap"><label class="btn sm ai">${I("up")}画像・動画をアップロード<input type="file" accept="image/png,image/jpeg,image/gif,image/webp,video/webm,video/mp4" hidden onchange="V2.partUpload(this.files[0]);this.value=''"></label>
+      <span class="muted" style="font-size:12px">透過PNG・GIF・WebP（10MBまで）、WebM・MP4 動画（30MBまで、音なしでループ）</span></div>
+     <div class="row wrap" style="gap:8px"><input class="field" id="partUrl" style="flex:2;min-width:220px" placeholder="ウィジェットのURL（わんコメ・StreamElements などのOBS用URL）"><input class="field" id="partUrlName" style="flex:1;min-width:120px" maxlength="30" placeholder="名前（例：コメント欄）"><button class="btn sm" onclick="V2.partAddUrl()">${I("plus")}URLを追加</button></div>
+     ${list.length ? `<div class="plist">${list.map((p) => `<div class="pitem"><div class="pthumb">${partThumb(p)}</div><div class="col" style="gap:4px;min-width:0;flex:1"><input class="field sm" value="${esc(p.name)}" maxlength="30" onchange="V2.partRename('${p.id}',this.value)"><span class="muted" style="font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${partIcon(p.kind)} ${esc(M.PART_KINDS[p.kind])}${p.kind === "embed" ? "・" + esc(p.src) : ""}</span></div><button class="btn sm ghost" title="削除" onclick="V2.partDel('${p.id}')">${I("trash")}</button></div>`).join("")}</div>` : `<div class="empty">まだありません。追加したパーツは、スタジオの「マイパーツ」から各シーンに置けます。</div>`}
+     <span class="muted" style="font-size:12px">${list.length} / ${M.MAX_PARTS}・置き方：スタジオで「マイパーツ」から追加し、「こだわり」で位置と大きさを調整します。</span></section>`;
+  }
+  // Studio panel: which own parts appear in this scene, and in front/behind.
+  function scenePartsPanel(sc) {
+    const list = S.brand.parts || [];
+    if (!list.length) return `<div class="col"><h3>マイパーツ</h3><p class="muted" style="margin:0;line-height:1.7">自作・外注した素材（コメント欄、枠、ロゴ、動く素材など）は<a href="#/brand">ブランドキット</a>の「マイパーツ」に登録すると、ここからシーンに置けます。</p></div>`;
+    return `<div class="col" data-tour="sceneparts"><h3>マイパーツ</h3><div class="col" style="gap:8px">${list
+      .map((p) => {
+        const x = (sc.extras || []).find((e) => e.id === p.id);
+        return `<div class="part col" style="align-items:stretch;gap:8px"><label class="row" style="gap:10px"><input type="checkbox" ${x ? "checked" : ""} onchange="V2.extra('${p.id}',this.checked)"><b style="flex:1">${partIcon(p.kind)} ${esc(p.name)}</b></label>
+         ${x ? `<div class="row wrap" style="gap:6px"><div class="seg"><button class="${x.layer === "back" ? "" : "on"}" onclick="V2.extraLayer('${p.id}','front')">前面</button><button class="${x.layer === "back" ? "on" : ""}" onclick="V2.extraLayer('${p.id}','back')">背面</button></div>${p.kind === "embed" ? `<button class="btn sm" onclick="V2.extraAsComments('${p.id}')">標準のコメント欄と入れ替える</button>` : ""}</div>` : ""}</div>`;
+      })
+      .join("")}</div><span class="muted" style="font-size:12px;line-height:1.6">位置と大きさは「こだわり」でドラッグして調整できます。</span></div>`;
+  }
+  const slotName = (n) => (n.startsWith("x_") ? (S.brand.parts || []).find((p) => "x_" + p.id === n)?.name || "マイパーツ" : M.SLOTS[n]);
+
   // ---------- brand ----------
   SCREENS.brand = () => {
     const b = S.brand;
@@ -464,8 +494,9 @@
     ${[["head", "見出し"], ["body", "本文"], ["num", "数字"]].map(([k, l]) => `<label><span class="lbl">${l}</span><select class="field" onchange="V2.font('${k}',this.value)">${Object.entries(M.FONTS).map(([f, v]) => `<option value="${f}" ${b.fonts[k] === f ? "selected" : ""}>${esc(v.label)}</option>`).join("")}</select></label>`).join("")}
     <span class="lbl">飾り</span><div class="row wrap">${Object.entries(M.MOTIFS).map(([k, l]) => `<button class="chip ${b.motif === k ? "on" : ""}" onclick="V2.brand('motif','${k}')">${l}</button>`).join("")}</div>
    </section></div>
-   <section class="card"><div class="row"><h3 class="h2" style="font-size:18px">この見た目でできる画面</h3><span class="muted">「${esc(s.title)}」で表示中</span></div>
+   <div class="col" style="gap:18px;min-width:0"><section class="card"><div class="row"><h3 class="h2" style="font-size:18px">この見た目でできる画面</h3><span class="muted">「${esc(s.title)}」で表示中</span></div>
     <div class="grid2" style="margin-top:14px">${["wait", "main", "brb", "end"].map((k) => `<div class="col" style="gap:6px">${stage(s, k)}<b>${esc(sceneOf(s, k).label)}</b></div>`).join("")}</div></section>
+   ${myPartsCard()}</div>
   </div></main>`
     );
   };
@@ -815,6 +846,7 @@
       [".panel", "パーツと番組の中身", "このシーンに出すパーツを選び、セトリや次回の配信などの中身を入力します。"],
       ["[data-tour=chara]", "立ち絵の場所に映すもの", "「立ち絵の画像」はブランドキットの画像がそのままOBSに映ります。「VTube Studio のモデル」を選ぶと、OBSでキャプチャしたモデルが映り、スタジオの薄い立ち絵は位置の目安になります。"],
       [".vtscard", "VTube Studio の位置", "このシーンに切り替えたとき、モデルをどこに動かすか（左・中央・右・隠す）と大きさを決めます。本番卓で VTube Studio につなぐと自動で動きます。"],
+      ["[data-tour=sceneparts]", "マイパーツを置く", "ブランドキットに登録した自作・外注のパーツを、このシーンに置けます。ウィジェットは標準のコメント欄と入れ替えることもできます。"],
       [".stop .seg", "かんたん／こだわり", "「こだわり」に切り替えると、パーツをドラッグして自由に配置できます。"],
       ["[data-tour=preview]", "本番の見え方", "OBSに実際に映る画面を、シーンの順番と切り替えの演出つきで確認できます。"],
     ],
@@ -822,6 +854,7 @@
       [".charaPrev", "立ち絵", "待機やエンディングなどに映す立ち絵の画像です。背景を透過したPNGがおすすめです。VTube Studio のモデルを映すシーンでは、位置の目安としてだけ使われます。"],
       ["[data-tour=vtsimg]", "VTube Studio のモデルの見た目", "VTube Studio の画面を一度取り込むと、スタジオの目安の立ち絵が実際のモデルの見た目になります。"],
       [".sw", "色", "メイン・アクセント・サブ・背景の4色で、すべての画面の色が決まります。「立ち絵から色を拾う」もできます。"],
+      ["[data-tour=myparts]", "マイパーツ", "自作・外注したコメント欄や枠、ロゴ、動く素材、ウィジェットのURLを登録しておくと、スタジオからどのシーンにも置けます。"],
       [".brand select.field", "文字", "見出し・本文・数字のフォントを選びます。"],
       [".brand .grid2", "この見た目でできる画面", "変更はすぐここに反映され、保存も自動です。"],
     ],
@@ -1108,6 +1141,82 @@
 
   // ---------- actions (called from markup) ----------
   window.V2 = {
+    async partUpload(file) {
+      if (!file) return;
+      if ((S.brand.parts || []).length >= M.MAX_PARTS) return toast(`マイパーツは${M.MAX_PARTS}個までです`);
+      try {
+        const url = await uploadBlob(file, file.name);
+        const kind = /\.(webm|mp4)$/.test(url) ? "video" : "image";
+        S.brand.parts = [...(S.brand.parts || []), { id: "p" + crypto.randomUUID().slice(0, 8), kind, src: url, name: file.name.replace(/\.[^.]+$/, "").slice(0, 30) }];
+        saveBrand();
+        render();
+        toast("マイパーツに追加しました");
+      } catch (e) {
+        toast(e.message);
+      }
+    },
+    partAddUrl() {
+      const url = M.httpsUrl(document.getElementById("partUrl")?.value.trim() || "");
+      if (!url) return toast("https:// で始まるURLを入れてください");
+      if ((S.brand.parts || []).length >= M.MAX_PARTS) return toast(`マイパーツは${M.MAX_PARTS}個までです`);
+      const name = document.getElementById("partUrlName")?.value.trim() || "ウィジェット";
+      S.brand.parts = [...(S.brand.parts || []), { id: "p" + crypto.randomUUID().slice(0, 8), kind: "embed", src: url, name: name.slice(0, 30) }];
+      saveBrand();
+      render();
+      toast("マイパーツに追加しました");
+    },
+    partRename(id, name) {
+      const p = (S.brand.parts || []).find((x) => x.id === id);
+      if (!p) return;
+      p.name = name.trim().slice(0, 30) || M.PART_KINDS[p.kind];
+      saveBrand();
+      render();
+    },
+    partDel(id) {
+      if (!confirm("このパーツを削除しますか？置いてあるシーンからも外れます")) return;
+      S.brand.parts = (S.brand.parts || []).filter((x) => x.id !== id);
+      saveBrand();
+      for (const sh of S.shows) {
+        let changed = false;
+        for (const sc of sh.scenes)
+          if ((sc.extras || []).some((e) => e.id === id)) {
+            sc.extras = sc.extras.filter((e) => e.id !== id);
+            delete sc.custom["x_" + id];
+            changed = true;
+          }
+        if (changed) saveShow(sh, true);
+      }
+      render();
+    },
+    extra(id, on) {
+      const s = cur();
+      const sc = sceneOf(s, S.ui.scene);
+      sc.extras = (sc.extras || []).filter((e) => e.id !== id);
+      if (on) sc.extras.push({ id, layer: "front" });
+      else delete sc.custom["x_" + id];
+      saveShow(s);
+      render();
+    },
+    extraLayer(id, layer) {
+      const s = cur();
+      const x = (sceneOf(s, S.ui.scene).extras || []).find((e) => e.id === id);
+      if (!x) return;
+      x.layer = layer;
+      saveShow(s);
+      render();
+    },
+    // Put a widget (e.g. わんコメ) exactly where the built-in comment box was.
+    extraAsComments(id) {
+      const s = cur();
+      const sc = sceneOf(s, S.ui.scene);
+      const box = M.slotsFor(s, { ...sc, parts: { ...sc.parts, comments: true } }).comments || M.defaultSlots(sc.key, sc.layout, s.kind).comments;
+      if (!box) return toast("このシーンの配置にはコメント欄がありません");
+      sc.custom["x_" + id] = { x: box.x, y: box.y, w: box.w, h: box.h };
+      sc.parts.comments = false;
+      saveShow(s);
+      render();
+      toast("標準のコメント欄の場所に置きました");
+    },
     setupGo(j) {
       S.ui.setupStep = Math.max(0, Math.min(SETUP.length - 1, j));
       ls.set("ss.setup.step", String(S.ui.setupStep));
