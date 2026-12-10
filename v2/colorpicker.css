@@ -1,0 +1,223 @@
+/* Colour picker (studio/colorpicker.js) in the v2 paper look. */
+.cp-swatch,
+.cp-before,
+.cp-after,
+.cp-alpha {
+  background-image: linear-gradient(45deg, #9aa3b0 25%, transparent 25%, transparent 75%, #9aa3b0 75%),
+    linear-gradient(45deg, #9aa3b0 25%, #e9edf2 25%, #e9edf2 75%, #9aa3b0 75%);
+  background-size: 10px 10px;
+  background-position: 0 0, 5px 5px;
+}
+.color-button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 4px 10px 4px 4px;
+  font: 12px ui-monospace, monospace;
+  text-align: left;
+}
+.color-chip {
+  position: relative;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow: inset 0 0 0 1px #0006;
+}
+.color-chip::after,
+.cp-swatch::after,
+.cp-before::after,
+.cp-after::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--c);
+}
+.cp-pop {
+  position: fixed;
+  z-index: 1000;
+  width: 272px;
+  padding: 12px;
+  border: 1px solid #3a4556;
+  border-radius: 12px;
+  background: #151c27;
+  color: #c9d3e0;
+  box-shadow: 0 16px 40px #000a;
+  font-size: 12px;
+  user-select: none;
+}
+.cp-wheel {
+  position: relative;
+  width: 224px;
+  height: 224px;
+  margin: 0 auto 10px;
+}
+.cp-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red);
+  -webkit-mask: radial-gradient(circle, transparent 82px, #000 83px);
+  mask: radial-gradient(circle, transparent 82px, #000 83px);
+  cursor: crosshair;
+  touch-action: none;
+}
+.cp-ring-mark,
+.cp-square-mark {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #000a, inset 0 0 0 1px #000a;
+  pointer-events: none;
+}
+.cp-ring-mark {
+  background: var(--hue);
+}
+.cp-square-mark {
+  background: var(--solid);
+}
+.cp-square {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 112px;
+  height: 112px;
+  margin: -56px 0 0 -56px;
+  border-radius: 3px;
+  cursor: crosshair;
+  touch-action: none;
+}
+.cp-alpha {
+  position: relative;
+  height: 14px;
+  margin: 0 7px 10px;
+  border-radius: 7px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.cp-alpha-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: 7px;
+  background: linear-gradient(to right, transparent, var(--solid));
+  box-shadow: inset 0 0 0 1px #0006;
+}
+.cp-alpha-mark {
+  position: absolute;
+  top: 50%;
+  width: 14px;
+  height: 18px;
+  margin: -9px 0 0 -7px;
+  border: 2px solid #fff;
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px #000a;
+  pointer-events: none;
+}
+.cp-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.cp-compare {
+  display: flex;
+  flex: none;
+  width: 44px;
+  height: 28px;
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow: inset 0 0 0 1px #0006;
+}
+.cp-before,
+.cp-after {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+}
+.cp-before {
+  cursor: pointer;
+}
+.cp-hex {
+  width: 0;
+  flex: 1;
+  min-height: 28px;
+  padding: 2px 6px;
+  font: 12px ui-monospace, monospace;
+}
+.cp-alpha-num {
+  width: 46px;
+  min-height: 28px;
+  padding: 2px 4px;
+}
+.cp-eyedropper {
+  min-height: 28px;
+  padding: 0 6px;
+}
+.cp-group {
+  margin-bottom: 8px;
+}
+.cp-group-title {
+  margin-bottom: 4px;
+  color: #8f9cac;
+  font-size: 11px;
+}
+.cp-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.cp-swatch {
+  position: relative;
+  width: 22px;
+  height: 22px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  overflow: hidden;
+  box-shadow: inset 0 0 0 1px #0006;
+  cursor: pointer;
+}
+.cp-swatch:hover {
+  outline: 2px solid #a2f4dd;
+}
+.cp-add {
+  background: #232d3c;
+  color: #c9d3e0;
+  font-size: 16px;
+  line-height: 22px;
+}
+.cp-add::after {
+  display: none;
+}
+.cp-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 4px;
+}
+.cp-actions button {
+  min-height: 30px;
+  padding: 0 10px;
+}
+.cp-clear {
+  margin-right: auto;
+}
+
+.cp-paper{background:var(--card);border-color:var(--line2);color:var(--ink2);box-shadow:0 18px 40px -12px #1F1B1666;border-radius:16px;font-family:"Zen Kaku Gothic New",sans-serif}
+.cp-paper .cp-group-title{color:var(--ink3);font-weight:700}
+.cp-paper .cp-hex,.cp-paper .cp-alpha-num{border:1px solid var(--line2);border-radius:8px;background:#fff;color:var(--ink);font-family:Outfit,monospace}
+.cp-paper .cp-swatch:hover{outline-color:var(--shu)}
+.cp-paper .cp-add{background:var(--mat);color:var(--ink2)}
+.cp-paper .cp-eyedropper{border:1px solid var(--line2);border-radius:8px;background:#fff}
+.cp-paper .cp-actions button{height:32px;padding:0 14px;border-radius:9px;border:1px solid var(--line2);background:var(--card);font-weight:700}
+.cp-paper .cp-actions button:last-child{background:var(--shu);border-color:transparent;color:#fff}
+.cp-noalpha .cp-alpha,.cp-noalpha .cp-alpha-num,.cp-noalpha .cp-unit{display:none}

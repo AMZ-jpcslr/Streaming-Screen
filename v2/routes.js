@@ -90,7 +90,7 @@ module.exports = function mountV2(app, { db, hub, requireUser, currentUser, gues
   const tag = (id) => `v2:${id}`;
   const dir = __dirname;
 
-  for (const file of ["model.js", "render.js", "app.js", "app.css", "output.js"])
+  for (const file of ["model.js", "render.js", "app.js", "app.css", "output.js", "colorpicker.css"])
     app.get(`/v2-assets/${file}`, (_, res) => res.sendFile(path.join(dir, file)));
   app.use("/v2-assets", express.static(path.join(dir, "assets"), { maxAge: "1d" }));
 

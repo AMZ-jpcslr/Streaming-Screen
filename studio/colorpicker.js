@@ -108,6 +108,8 @@
     const state = { anchor, original, value: original, onCommit: options.onCommit, onCancel: options.onCancel };
 
     const pop = el("div", "cp-pop", { role: "dialog", "aria-label": `${options.label || "色"}を選ぶ` });
+    if (options.noAlpha) pop.classList.add("cp-noalpha");
+    if (options.theme) pop.classList.add("cp-" + options.theme);
     const wheel = el("div", "cp-wheel");
     const ring = el("div", "cp-ring", { "aria-label": "色相", role: "slider" });
     const ringMark = el("div", "cp-ring-mark");
